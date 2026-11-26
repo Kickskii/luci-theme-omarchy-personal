@@ -1,0 +1,57 @@
+#!/bin/sh
+
+. /usr/share/libubox/jshn.sh
+
+API="http://127.0.0.1:3000/control"
+AUTH=""
+[ -r /etc/adguardhome/.ui_auth ] && AUTH=$(cat /etc/adguardhome/.ui_auth 2>/dev/null)
+
+curl_ag() {
+	if [ -n "$AUTH" ]; then
+		curl -s -m 2 -u "$AUTH" "$@"
+	else
+		curl -s -m 2 "$@"
+	fi
+}
+
+case "$1" in
+	list)
+		echo '{"status":{},"toggle":{"enable":true}}'
+		;;
+	call)
+		case "$2" in
+			status)
+				running=0
+				prot=0
+				pidof AdGuardHome >/dev/null 2>&1 && running=1
+				if [ "$running" = "1" ]; then
+					raw=$(curl_ag "$API/status" 2>/dev/null || echo "{}")
+					p=$(printf '%s' "$raw" | jsonfilter -e '@.protection_enabled' 2>/dev/null)
+					[ "$p" = "true" ] && prot=1
+				fi
+				json_init
+				json_add_boolean "running" "$running"
+				json_add_boolean "protection" "$prot"
+				json_dump
+				;;
+			toggle)
+				read -r input
+				json_load "$input"
+				json_get_var enable enable
+				val="false"
+				if [ "$enable" = "1" ] || [ "$enable" = "true" ]; then
+					val="true"
+				fi
+				curl_ag -X POST "$API/protection" 					-H 'Content-Type: application/json' 					-d "{\"enabled\":$val}" >/dev/null 2>&1 || true
+				raw=$(curl_ag "$API/status" 2>/dev/null || echo "{}")
+				prot=0
+				p=$(printf '%s' "$raw" | jsonfilter -e '@.protection_enabled' 2>/dev/null)
+				[ "$p" = "true" ] && prot=1
+				json_init
+				json_add_boolean "ok" 1
+				json_add_boolean "protection" "$prot"
+				json_dump
+				;;
+		esac
+		;;
+esac

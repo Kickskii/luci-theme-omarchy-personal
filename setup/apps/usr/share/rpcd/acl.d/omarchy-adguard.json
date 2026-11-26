@@ -1,0 +1,15 @@
+{
+	"omarchy-adguard": {
+		"description": "Omarchy Quick Panel AdGuard Home protection toggle",
+		"read": {
+			"ubus": {
+				"omarchy-adguard": [ "status" ]
+			}
+		},
+		"write": {
+			"ubus": {
+				"omarchy-adguard": [ "toggle" ]
+			}
+		}
+	}
+}

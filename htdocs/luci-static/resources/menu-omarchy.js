@@ -376,19 +376,38 @@ return baseclass.extend({
 
 		tray.appendChild(E('button', {
 			'type': 'button',
-			'class': 'o-gear',
-			'title': _('Settings'),
-			'aria-label': _('Settings'),
-			'click': L.bind(this.openPanel, this, 'settings')
-		}, [ icon('cog') ]));
+			'id': 'o-theme-cycle',
+			'class': 'o-theme-cycle',
+			'title': _('Cycle theme palette'),
+			'aria-label': _('Cycle theme palette'),
+			'click': L.bind(this.cyclePalette, this)
+		}, [ '↻' ]));
 
-		if (out)
-			tray.appendChild(E('a', {
-				'class': 'o-logout',
-				'href': L.url(mode.name, out.name),
-				'title': _(out.title),
-				'aria-label': _(out.title)
-			}, [ icon('power') ]));
+		L.require('omarchy-tailscale').then(function(ts) { ts.mount(tray); }).catch(function() {});
+
+		const clockEl = document.querySelector('#o-clock');
+		if (clockEl && !root.hasAttribute('data-o-embed'))
+			L.require('omarchy-clock').then(L.bind(function(ck) {
+				this.clockMod = ck;
+				ck.mount(clockEl, this);
+			}, this)).catch(function() {});
+
+		if (!root.hasAttribute('data-o-embed'))
+			L.require('omarchy-notify').then(L.bind(function(nt) {
+				nt.mount(tray, this);
+			}, this)).catch(function() {});
+
+		if (out && !root.hasAttribute('data-o-embed'))
+			L.require('omarchy-quick').then(L.bind(function(qs) {
+				qs.mount(tray, L.url(mode.name, out.name), this);
+			}, this)).catch(function() {
+				tray.appendChild(E('a', {
+					'class': 'o-logout',
+					'href': L.url(mode.name, out.name),
+					'title': _(out.title),
+					'aria-label': _(out.title)
+				}, [ icon('power') ]));
+			});
 
 		this.refreshFn = L.bind(this.refresh, this);
 		this.refreshFn();
@@ -407,51 +426,30 @@ return baseclass.extend({
 		window.setInterval(L.bind(this.tick, this), 15000);
 	},
 
-	/* The pages a router's owner goes to most, in the status line of every page. */
+	/* Floating animated fisheye dock (replaces static footer icons). */
 	renderDock(tree) {
-		const status = document.querySelector('#o-status');
-		const here = L.env.dispatchpath.join('/');
-		let look = {};
-
-		if (!status)
+		if (root.hasAttribute('data-o-embed'))
 			return;
-
-		try {
-			look = JSON.parse(localStorage.getItem(LOOK)) || {};
-		}
-		catch (e) {}
-
-		const links = [];
-
-		DOCK.forEach(L.bind(function(entry) {
-			const path = entry[0].split('/');
-			let node = tree;
-
-			path.forEach(function(part) {
-				node = (node && L.isObject(node.children)) ? node.children[part] : null;
-			});
-
-			if (node)
-				links.push(E('a', {
-					'href': this.href(node, path),
-					'title': _(node.title),
-					'aria-label': _(node.title),
-					'aria-current': (here == entry[0] || here.indexOf(entry[0] + '/') == 0) ? 'page' : null
-				}, [ icon(entry[1]) ]));
-		}, this));
-
-		if (links.length)
-			status.parentNode.insertBefore(E('nav', {
-				'id': 'o-dock',
-				'aria-label': 'Dock',
-				'hidden': (look.dock === false) ? '' : null
-			}, links), status.nextSibling);
+		L.require('omarchy-dock').then(L.bind(function(dock) {
+			dock.mount(tree, this);
+		}, this)).catch(function() {});
 	},
 
 	/* The list of themes, or the settings: one panel that grows out of the bar. */
 	openPanel(part) {
 		L.require('omarchy-settings').then(L.bind(function(settings) {
 			settings.toggle(this, part);
+		}, this));
+	},
+
+	cyclePalette() {
+		L.require('omarchy-palettes').then(L.bind(function(palettes) {
+			const list = palettes.list || [];
+			if (!list.length) return;
+			const cur = root.getAttribute('data-palette') || root.getAttribute('data-served-palette') || palettes.fallback;
+			const idx = list.findIndex(function(p) { return p.id === cur; });
+			const next = list[(idx + 1) % list.length];
+			this.keep(next.id);
 		}, this));
 	},
 
@@ -466,6 +464,8 @@ return baseclass.extend({
 
 			if (this.home)
 				this.home.readings(info);
+			if (this.clockMod)
+				this.clockMod.updateHud();
 		}, this)).catch(function() {
 			/* no permission to read system info: the readings stay hidden */
 		});
@@ -541,7 +541,9 @@ return baseclass.extend({
 			return;
 
 		if (main && main.hasAttribute('data-o-title')) {
-			const title = main.getAttribute('data-o-title');
+			const title = root.hasAttribute('data-o-desktop')
+				? main.getAttribute('data-o-title').split(': ')[0] + ': ~/home'
+				: main.getAttribute('data-o-title');
 			const colon = title.indexOf(': ');
 
 			el.appendChild(E('span', { 'class': 'o-path' }, [ E('b', {}, [ title.slice(0, colon) ]), title.slice(colon) ]));

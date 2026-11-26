@@ -317,13 +317,45 @@ return baseclass.extend({
 		top.addEventListener('mouseover', function(ev) { peek(ev, true) });
 		top.addEventListener('mouseout', function(ev) { peek(ev, false) });
 
-		/* The rest of the widgets, whatever is there, go into one block of columns.
-		   Only that block has columns, so all of them start at the same height. */
-		const columns = E('div', { 'id': 'o-home-cols' });
+		/* Arrange the remaining widgets into a balanced Bento grid:
+		   1) Metrics row: Memory, Storage, Port status (3 equal-height cards)
+		   2) Split row: Wireless (left) + Network & HTTPS DNS Proxy stacked (right)
+		   3) Wide row: DHCP Leases, UPnP port maps (full width) */
+		const metrics = E('div', { 'id': 'o-home-metrics' });
+		const split = E('div', { 'id': 'o-home-split' });
+		const stack = E('div', { 'id': 'o-home-stack' });
+		const wide = E('div', { 'id': 'o-home-wide' });
+		const columns = E('div', { 'id': 'o-home-cols' }, [ metrics, split, wide ]);
+
+		let wifiEl = null;
 
 		Array.prototype.slice.call(view.children).forEach(function(el) {
-			columns.appendChild(el);
+			const h3 = el.querySelector('.cbi-title h3');
+			const title = (h3 && h3.firstChild ? h3.firstChild.textContent : '').trim();
+
+			if (title === _('System') || title === 'System') {
+				top.insertBefore(el, top.firstChild);
+			}
+			else if (title === _('Memory') || title === 'Memory' ||
+			         title === _('Storage') || title === 'Storage' ||
+			         title === _('Port status') || title === 'Port status') {
+				metrics.appendChild(el);
+			}
+			else if (title === _('Wireless') || title === 'Wireless') {
+				wifiEl = el;
+			}
+			else if (title === _('DHCP Leases') || title === 'DHCP Leases' ||
+			         title.indexOf('UPnP') >= 0 || title.indexOf('NAT-PMP') >= 0) {
+				wide.appendChild(el);
+			}
+			else {
+				stack.appendChild(el);
+			}
 		});
+
+		if (wifiEl)
+			split.appendChild(wifiEl);
+		split.appendChild(stack);
 
 		dom.content(view, [ top, this.devices.win, columns ]);
 

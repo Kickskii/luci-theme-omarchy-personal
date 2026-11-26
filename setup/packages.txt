@@ -1,0 +1,27 @@
+# OpenWrt 25.12 add-on packages used by this setup (Tailscale omitted intentionally)
+# AdGuard Home + DNS-over-HTTPS chain
+adguardhome
+luci-app-adguardhome
+https-dns-proxy
+luci-app-https-dns-proxy
+curl
+
+# QoS, Fast Roaming & UPnP
+sqm-scripts
+luci-app-sqm
+usteer
+luci-app-usteer
+miniupnpd-nftables
+luci-app-upnp
+
+# TCP BBR + Traffic/Routing utilities
+kmod-tcp-bbr
+ip-tiny
+tc-tiny
+
+# USB Tethering (Android RNDIS, iPhone NCM/ipheth, CDC-Ether)
+kmod-usb-net
+kmod-usb-net-cdc-ether
+kmod-usb-net-cdc-ncm
+kmod-usb-net-ipheth
+kmod-usb-net-rndis

@@ -1,0 +1,13 @@
+# Services the Health page watches, one per line:
+#   name|kind|match|max age (s)|label|description|file
+# kind ps:   up while a process whose command line contains <match> runs
+#            (see `ps w`); max age and file are unused.
+# kind cron: a cron job. Off if <match> isn't in /etc/crontabs/root, up if
+#            <file> (default /var/lock/<name>) changed in the last <max age>
+#            seconds. Pick a file the job touches on every run (its lock
+#            file, log or output) and a max age a bit over its interval.
+# Changes apply on the next sample (within a minute).
+dnsmasq|ps|/usr/sbin/dnsmasq|0|dnsmasq|DHCP and DNS for the LAN
+crond|ps|/usr/sbin/crond|0|cron|runs the cron jobs, this page's sampler too
+odhcpd|ps|/usr/sbin/odhcpd|0|odhcpd|IPv6 router advertisements and DHCPv6
+uhttpd|ps|/usr/sbin/uhttpd|0|LuCI web server|uhttpd

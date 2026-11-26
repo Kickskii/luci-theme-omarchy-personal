@@ -14,7 +14,7 @@ LUCI_NAME:=luci-theme-omarchy
 # Raise the version with every change to the files under htdocs/: luci.mk puts
 # it behind the stylesheet links as "?v=", which is what makes a browser fetch
 # the new files.
-PKG_VERSION:=0.1.0
+PKG_VERSION:=0.2.0
 PKG_RELEASE:=1
 
 LUCI_TITLE:=Omarchy Theme
@@ -25,7 +25,7 @@ LUCI_DEPENDS:=+luci-base
 LUCI_PKGARCH:=all
 
 # luci.mk would otherwise name the LuCI project as home and maintainer.
-LUCI_URL:=https://github.com/meerzulee/luci-theme-omarchy
+LUCI_URL:=https://github.com/Kickskii/luci-theme-omarchy-personal
 LUCI_MAINTAINER:=Meerzulee <17146298+meerzulee@users.noreply.github.com>
 
 # csstidy predates :has() and custom properties and drops rules that use them.

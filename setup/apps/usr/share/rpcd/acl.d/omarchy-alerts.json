@@ -1,0 +1,10 @@
+{
+	"omarchy-alerts": {
+		"description": "Omarchy Notification Center router health and syslog alerts",
+		"read": {
+			"ubus": {
+				"omarchy-alerts": [ "get" ]
+			}
+		}
+	}
+}

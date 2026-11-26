@@ -11,7 +11,7 @@
 
 const LOOK = 'omarchy.look';
 const WALL = 'omarchy.wall';
-const OMARCHY = 'https://raw.githubusercontent.com/omacom/omarchy/v4.5.0/themes/';
+const OMARCHY = '/luci-static/omarchy/wallpapers/';
 const root = document.documentElement;
 
 /* Tried in turn until the picture fits into local storage. The header reads it
@@ -20,9 +20,8 @@ const SIZES = [ [ 1920, .8 ], [ 1600, .7 ], [ 1280, .6 ], [ 960, .5 ] ];
 const LIMIT = 1500000;
 const BLUR = 8;
 
-/* How long a theme has to be pointed at before its wallpaper is fetched, so
-   that passing over the list costs nothing. */
-const LINGER = 250;
+/* Local wallpapers on the router respond almost instantly. */
+const LINGER = 50;
 
 /* Omarchy's wallpapers fetched in this page, by address: trying themes on goes
    back and forth over the same few. */
@@ -128,10 +127,7 @@ return baseclass.extend({
 		}, this));
 	},
 
-	/* A wallpaper Omarchy has for a theme. The package does not contain these:
-	   the browser fetches them from GitHub, only once Omarchy's wallpapers have
-	   been asked for. Without a number it is the one chosen last, or the nearest
-	   a shorter list has. Resolves to { pick, blob, src }. */
+	/* Local Omarchy wallpapers hosted on the router under /luci-static/omarchy/wallpapers/. */
 	fetchOmarchy(id, index) {
 		return L.require('omarchy-palettes').then(L.bind(function(data) {
 			const entry = data.list.filter(function(p) { return p.id == id })[0];
@@ -141,42 +137,40 @@ return baseclass.extend({
 				throw new Error('no wallpaper');
 
 			const pick = Math.min((index != null) ? index : (this.look.pick || 0), walls.length - 1);
-			const url = OMARCHY + encodeURIComponent(id) + '/backgrounds/' + encodeURIComponent(walls[pick]);
+			const url = OMARCHY + encodeURIComponent(id) + '/' + encodeURIComponent(walls[pick]);
 
-			/* no referrer: GitHub has no business with the address of the router */
 			if (!fetched[url])
-				fetched[url] = fetch(url, { referrerPolicy: 'no-referrer' }).then(function(res) {
-					if (!res.ok)
-						throw new Error('HTTP ' + res.status);
-
-					return res.blob();
-				}).then(function(blob) {
-					return { blob: blob, src: URL.createObjectURL(blob) };
-				}).catch(function(err) {
-					delete fetched[url];
-					throw err;
+				fetched[url] = new Promise(function(resolve, reject) {
+					const img = new Image();
+					img.onload = function() { resolve({ src: url }); };
+					img.onerror = function() { reject(new Error('load failed')); };
+					img.src = url;
 				});
 
 			return fetched[url].then(function(got) {
-				return { pick: pick, blob: got.blob, src: got.src };
+				return { pick: pick, src: got.src };
 			});
 		}, this));
 	},
 
-	/* Puts up and keeps a wallpaper of Omarchy's. */
+	/* Puts up and keeps a local Omarchy wallpaper. */
 	loadOmarchy(id, index) {
-		/* a choice ends trying themes on */
 		this.trying = null;
 		clearTimeout(this.wait);
-		this.say(_('Downloading…'));
 
 		return this.fetchOmarchy(id, index).then(L.bind(function(got) {
 			this.look.pick = got.pick;
-
-			return this.store(got.blob, 'omarchy', id);
+			this.look.wall = 'omarchy';
+			this.save();
+			try {
+				localStorage.setItem(WALL, JSON.stringify({ kind: 'omarchy', id: id, data: got.src }));
+			} catch (e) {}
+			this.show(got.src, 'omarchy');
+			this.mark();
+			this.say('');
 		}, this)).catch(L.bind(function() {
 			this.mark();
-			this.say(_('Could not download the wallpaper. This needs an internet connection in this browser.'));
+			this.say(_('Wallpaper not found on router.'));
 		}, this));
 	},
 
@@ -296,7 +290,7 @@ return baseclass.extend({
 	/* The widgets of the status overview, switched with the switch of each,
 	   so that the page itself stops fetching what is not shown. */
 	listWidgets() {
-		const dock = document.querySelector('#o-dock');
+		const dock = document.querySelector('#o-fd-wrap') || document.querySelector('#o-dock');
 		const sections = document.querySelectorAll('#view .cbi-section:not(.cbi-section .cbi-section)');
 
 		this.dockRow.hidden = !dock;
@@ -373,14 +367,57 @@ return baseclass.extend({
 			this.dockBox = E('input', {
 				'type': 'checkbox',
 				'change': L.bind(function(ev) {
-					document.querySelector('#o-dock').hidden = !ev.target.checked;
+					const fd = document.querySelector('#o-fd-wrap');
+					const old = document.querySelector('#o-dock');
+					if (fd) fd.hidden = !ev.target.checked;
+					if (old) old.hidden = !ev.target.checked;
 					this.look.dock = ev.target.checked;
 					this.save();
 				}, this)
 			});
+			const curShape = this.look.dockShape || 'square';
+			const curRadius = (this.look.uiRadius != null) ? +this.look.uiRadius : 0;
+			const applyUiRadius = L.bind(function(rad, sh) {
+				this.look.uiRadius = rad;
+				if (sh) this.look.dockShape = sh;
+				this.save();
+				root.style.setProperty('--o-radius', rad + 'px');
+				if (radInput) radInput.value = rad;
+				if (radVal) radVal.textContent = rad + 'px';
+				const activeShape = this.look.dockShape || 'square';
+				shapeBtns.forEach(function(b) {
+					b.classList.toggle('is-on', b.getAttribute('data-shape') === activeShape);
+				});
+				L.require('omarchy-dock').then(function(d) { d.setShape(activeShape, rad); }).catch(function() {});
+			}, this);
+			const shapeBtns = [ [ 'square', 'Square' ], [ 'rounded', 'Rounded' ], [ 'pill', 'Pill Dock' ] ].map(function(pair) {
+				const sh = pair[0], label = pair[1];
+				return E('button', {
+					'type': 'button',
+					'class': 'o-set-shape' + (curShape === sh ? ' is-on' : ''),
+					'data-shape': sh,
+					'click': function() {
+						const r = sh === 'square' ? 0 : (sh === 'rounded' ? (+radInput.value || 10) : +radInput.value);
+						applyUiRadius(r, sh);
+					}
+				}, [ label ]);
+			});
+			const radVal = E('span', { 'class': 'o-set-rval' }, [ curRadius + 'px' ]);
+			const radInput = E('input', {
+				'type': 'range', 'min': '0', 'max': '18', 'step': '2',
+				'value': curRadius,
+				'aria-label': _('UI Roundness'),
+				'input': function() {
+					const r = +radInput.value;
+					const sh = (curShape === 'pill') ? 'pill' : (r === 0 ? 'square' : 'rounded');
+					applyUiRadius(r, sh);
+				}
+			});
 			this.dockRow = E('div', {}, [
-				E('h4', {}, [ _('Status line') ]),
-				E('label', { 'class': 'o-set-check' }, [ this.dockBox, _('Dock') ])
+				E('h4', {}, [ _('UI & Dock') ]),
+				E('label', { 'class': 'o-set-check' }, [ this.dockBox, _('Show floating dock') ]),
+				E('div', { 'class': 'o-set-row o-set-shapes' }, shapeBtns),
+				E('label', { 'class': 'o-set-range' }, [ _('Roundness'), radInput, radVal ])
 			]);
 
 			/* pointing at a theme tries it on, choosing it keeps it */
@@ -418,7 +455,7 @@ return baseclass.extend({
 
 			this.followRow = E('label', {
 				'class': 'o-set-check',
-				'title': _('Downloads the wallpaper of a theme from Omarchy on GitHub when it is tried on or chosen')
+				'title': _('Uses the compressed WebP Omarchy wallpapers stored on the router')
 			}, [ this.follow, _("With Omarchy's wallpapers") ]);
 
 			this.themes = E('div', {}, [
@@ -436,16 +473,34 @@ return baseclass.extend({
 				this.file,
 				this.blurRow,
 				this.status,
-				this.widgets,
-				this.dockRow
+				this.dockRow,
+				this.widgets
 			]);
 
-			this.box = E('div', { 'id': 'o-settings', 'role': 'dialog', 'hidden': '' }, [ this.themes, this.settings ]);
+			const tabBtns = [ [ 'theme', _('Themes') ], [ 'settings', _('Settings') ] ].map(L.bind(function(t) {
+				return E('button', {
+					'type': 'button',
+					'class': 'o-set-tab',
+					'data-part': t[0],
+					'click': L.bind(function() {
+						this.part = t[0];
+						this.themes.hidden = (t[0] !== 'theme');
+						this.settings.hidden = (t[0] !== 'settings');
+						tabBtns.forEach(function(b) { b.classList.toggle('is-on', b.getAttribute('data-part') === t[0]); });
+					}, this)
+				}, [ t[1] ]);
+			}, this));
+			this.tabBtns = tabBtns;
+			this.box = E('div', { 'id': 'o-settings', 'role': 'dialog', 'hidden': '' }, [
+				E('div', { 'class': 'o-set-tabs' }, tabBtns),
+				this.themes,
+				this.settings
+			]);
 
 			document.body.appendChild(this.box);
 
 			document.addEventListener('mousedown', L.bind(function(ev) {
-				if (!this.box.hidden && !this.box.contains(ev.target) && !ev.target.closest('.o-gear, .o-theme-btn'))
+				if (!this.box.hidden && !this.box.contains(ev.target) && !ev.target.closest('.o-gear, .o-theme-btn, .o-fd-btn'))
 					this.close();
 			}, this));
 
@@ -470,6 +525,8 @@ return baseclass.extend({
 			this.part = part;
 			this.themes.hidden = (part != 'theme');
 			this.settings.hidden = (part == 'theme');
+			if (this.tabBtns)
+				this.tabBtns.forEach(function(b) { b.classList.toggle('is-on', b.getAttribute('data-part') === part); });
 
 			/* what a download says shows under the control that started it */
 			((part == 'theme') ? this.followRow : this.blurRow).after(this.status);

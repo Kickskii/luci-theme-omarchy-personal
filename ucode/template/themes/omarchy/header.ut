@@ -42,6 +42,22 @@
 			   the router currently serves, and tells the base stylesheet whether
 			   the palette is dark. */
 			(function(root) {
+				if (location.search.indexOf('o_app=1') >= 0 || window.self !== window.top) {
+					root.setAttribute('data-o-embed', '1');
+					document.addEventListener('keydown', function(ev) {
+						if (ev.key !== 'Escape' || ev.defaultPrevented) return;
+						var el = ev.target;
+						if (el && (el.isContentEditable || [ 'INPUT', 'TEXTAREA', 'SELECT' ].indexOf(el.tagName) >= 0 || (el.closest && el.closest('.cbi-dropdown, .cbi-dynlist'))))
+							return;
+						if (document.body && document.body.classList.contains('modal-overlay-active'))
+							return;
+						if (window.parent && window.parent !== window)
+							window.parent.postMessage({ type: 'o-dock-close' }, location.origin);
+					});
+				}
+				else if (location.search.indexOf('full=1') < 0 && /^(\/|\/cgi-bin\/luci\/?(admin\/status\/overview)?)$/.test(location.pathname)) {
+					root.setAttribute('data-o-desktop', '1');
+				}
 				var served = root.getAttribute('data-palette'), pick = null;
 				var mode = function() { return getComputedStyle(root).getPropertyValue('--o-mode').trim() };
 
@@ -50,6 +66,8 @@
 				/* a wallpaper of this browser's own, read here so pages do not flash */
 				try {
 					var look = JSON.parse(localStorage.getItem('omarchy.look')) || {};
+					if (look.uiRadius != null)
+						root.style.setProperty('--o-radius', (+look.uiRadius || 0) + 'px');
 					var wall = (look.wall && look.wall != 'colors') ? JSON.parse(localStorage.getItem('omarchy.wall')) : null;
 
 					if (wall && wall.data && wall.data.length <= 2000000) {
