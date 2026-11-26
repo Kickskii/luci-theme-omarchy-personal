@@ -1,55 +1,102 @@
 # luci-theme-omarchy-personal
 
-A personalized, desktop-style fork of [`meerzulee/luci-theme-omarchy`](https://github.com/meerzulee/luci-theme-omarchy) for **OpenWrt 25.12** (`apk` / LuCI), paired with a reproducible setup kit to turn a stock OpenWrt router into a complete Omarchy-styled desktop dashboard with local wallpapers and router utility apps *(Tailscale config intentionally omitted from the public repository)*.
+An Omarchy-inspired desktop for the OpenWrt LuCI web interface. This personal fork builds on [luci-theme-omarchy](https://github.com/meerzulee/luci-theme-omarchy) and adds local wallpapers, desktop controls, router status tools, and an optional setup kit for router apps and network services.
 
----
+This is an unofficial project and is not affiliated with or endorsed by OpenWrt or Omarchy.
 
-## ✨ What's Included
+<video controls width="100%" preload="metadata">
+  <source src="https://raw.githubusercontent.com/Kickskii/luci-theme-omarchy-personal/master/docs/screenshots/demo.mp4" type="video/mp4">
+</video>
 
-### 1. Omarchy Desktop Rice (over `luci-theme-omarchy`)
-- **Empty Desktop Mode & Top HUD Clock** ([`omarchy-clock.js`](htdocs/luci-static/resources/omarchy-clock.js), [`header.ut`](ucode/template/themes/omarchy/header.ut)):
-  - Clean desktop landing view at `/cgi-bin/luci/` showing router local time (`HH:MM` + seconds), date, uptime, and live **CPU / MEM / DISK** resource bars in a bordered `>_ OPENWRT` widget.
-  - Top bar center clock (`omarchy-clock.js`) opens an origin-anchored Calendar & Reminders popup.
-- **Persistent macOS/Waybar Floating Dock & App Windows** ([`omarchy-dock.js`](htdocs/luci-static/resources/omarchy-dock.js)):
-  - Floating magnification dock stays visible above the darkened desktop while apps are open in centered floating windows (`?o_app=1` / iframe embed support across sub-tabs).
-  - Supports **Square / Rounded / Pill Dock** shapes via right-click or Settings, plus live window indicator dots.
-  - Dynamically checks `ui.menu` `satisfied` flags (`admin/status/routesj`, `admin/network/usteer`, etc.) to prevent 404 entries.
-- **Unified Settings Drawer** ([`omarchy-settings.js`](htdocs/luci-static/resources/omarchy-settings.js)):
-  - Combines Theme **Palettes**, **UI Corner Radius** (`--o-radius`), **Dock Shape**, Wallpaper **Blur**, and **78 locally hosted compressed WebP wallpapers** (`1600px`, ~7.2 MB total in `htdocs/luci-static/omarchy/wallpapers/` — no external internet dependency).
-- **GNOME-Style Quick Settings Pill** ([`omarchy-quick.js`](htdocs/luci-static/resources/omarchy-quick.js)):
-  - Wide top-right status pill with one-click toggles for **Guest Wi-Fi**, **AdGuard Home** protection, **Tailscale** (when installed), wireless status, **Restart Router** (2-step confirm), and **Log Out**, complete with live spinning/transition states.
-- **Router Notification Center & Live Alerts** ([`omarchy-notify.js`](htdocs/luci-static/resources/omarchy-notify.js), [`setup/apps/usr/libexec/rpcd/omarchy-alerts`](setup/apps/usr/libexec/rpcd/omarchy-alerts)):
-  - Top-bar bell badge monitoring Health service watchdogs, 24h service events, temperature/RAM/overlay thresholds, WAN uplink, `dnsmasq`, AdGuard Home status, Wi-Fi radios, and filtered critical syslog events, with toast popups and DND toggle.
-- **Login Screen** ([`sysauth.ut`](ucode/template/themes/omarchy/sysauth.ut)):
-  - Embedded OpenWrt ASCII emblem inside the terminal login box.
+## Preview
 
-### 2. Reproducible Router App & Network Kit (`setup/`)
-Located in [`setup/`](setup/):
-- **Guest Wi-Fi (`admin/services/guestwifi`)**: Per-guest time/data/speed passes with QR codes, Wallet/Dashboard layouts, and toggle progress banners.
-- **Health Monitor (`admin/services/health`)**: 1-minute cron sampler, per-core CPU/RAM/Temp/Overlay charts, service watchdog with semantic green status indicators across every palette.
-- **Speed Test (`admin/services/speedtest`)**: Router-side speed test runner & history log.
-- **`setup/packages.txt`**: Non-proprietary OpenWrt 25.12 add-on packages (`adguardhome`, `https-dns-proxy`, `sqm-scripts`, `miniupnpd-nftables`, `usteer`, `kmod-tcp-bbr`, `kmod-usb-net*`, etc. — no Tailscale config).
-- **`setup/sysctl-bbr.conf` & `setup/adguard-doh.sh`**: Optional TCP BBR tuning and `dnsmasq -> AdGuard (:5353) -> https-dns-proxy (:5053/:5054)` DoH wiring.
+![Omarchy desktop with the calendar and reminders popup open](docs/screenshots/desktop-overview.jpg)
 
----
+### More screenshots
 
-## 🚀 Deploying to a Fresh OpenWrt 25.12 Router
+| Wallpaper gallery | Calendar and reminders |
+| --- | --- |
+| ![Wallpaper gallery](docs/screenshots/wallpaper-gallery.jpg) | ![Calendar and reminders popup](docs/screenshots/calendar-reminders.jpg) |
 
-Run from Linux / macOS / WSL / Git Bash while connected to the router over LAN:
+| Floating dock | System status widget |
+| --- | --- |
+| ![Floating app dock](docs/screenshots/floating-dock.jpg) | ![Router system status widget](docs/screenshots/system-status-widget.jpg) |
+
+| Guest Wi-Fi | Health monitor |
+| --- | --- |
+| ![Guest Wi-Fi app](docs/screenshots/guest-wifi.jpg) | ![Health monitor charts](docs/screenshots/health-monitor.jpg) |
+
+| Speed Test | Realtime graphs |
+| --- | --- |
+| ![Router speed test](docs/screenshots/speed-test.jpg) | ![Router realtime graphs](docs/screenshots/realtime-graphs.jpg) |
+
+| Quick settings | Theme settings |
+| --- | --- |
+| ![Quick settings panel](docs/screenshots/quick-settings.jpg) | ![Theme settings drawer](docs/screenshots/settings.jpg) |
+
+| Theme palettes | Login screens |
+| --- | --- |
+| ![Theme palette selector](docs/screenshots/theme-palettes.jpg) | ![OpenWrt login screen](docs/screenshots/login-screen.jpg) |
+
+| Login screen, alternate palette |
+| --- |
+| ![OpenWrt login screen in an alternate palette](docs/screenshots/login-screen-alt.jpg) |
+
+## What it does
+
+### The LuCI theme
+
+- **Desktop home:** A clean landing page with router time, date, uptime, and live CPU, memory, and disk usage.
+- **Top bar and calendar:** A clock opens a calendar and reminders popup; status controls provide quick access to router actions.
+- **Floating dock and app windows:** LuCI apps can open in centered windows while the dock stays available. Choose square, rounded, or pill dock shapes.
+- **Theme settings:** Change palettes, corner radius, dock shape, and wallpaper blur. The theme includes 78 locally hosted, compressed WebP wallpapers.
+- **Quick settings:** View wireless status and control Guest Wi-Fi, AdGuard Home, and Tailscale (when installed), or restart and log out of the router.
+- **Notifications:** A notification center surfaces service changes, resource thresholds, WAN and Wi-Fi status, and selected system events.
+- **Login screen:** A terminal-style login box with an OpenWrt ASCII emblem.
+
+### Router apps and setup kit
+
+The [`setup/`](setup/) directory includes an SSH installer, LuCI apps, and optional network configuration:
+
+- **Guest Wi-Fi:** Guest passes with time, data, and speed limits, QR codes, and Wallet or Dashboard layouts.
+- **Health Monitor:** Per-core CPU, memory, temperature, and storage charts, with service monitoring.
+- **Speed Test:** Router-side speed tests and history.
+- **Optional packages:** [`setup/packages.txt`](setup/packages.txt) lists OpenWrt 25.12 packages such as AdGuard Home, HTTPS DNS Proxy, SQM, and usteer.
+- **Optional tuning:** BBR sysctl settings and AdGuard Home / HTTPS DNS Proxy configuration.
+
+Tailscale configuration and credentials are not included.
+
+## Requirements
+
+- OpenWrt 25.12 with LuCI and `apk`.
+- SSH access to the router as `root` for the setup script.
+- Linux, macOS, WSL, or Git Bash to run the installer.
+- A recent browser with support for `:has()` and `backdrop-filter`.
+
+## Install
+
+Connect your computer to the router's LAN, then run:
 
 ```bash
 chmod +x setup/install.sh
 
-# Theme + local wallpapers + Guest Wi-Fi + Health + Speedtest + Alerts UI only:
+# Install the theme, local wallpapers, and LuCI apps
 ./setup/install.sh 192.168.1.1
 
-# Full reproducible stack (also installs apk packages, enables BBR, and wires AdGuard + DoH):
+# Also install optional packages, enable BBR, and configure AdGuard Home / DoH
 ./setup/install.sh 192.168.1.1 --all --adguard-auth admin:YOUR_ADGUARD_PASSWORD
 ```
 
-> **Note on AdGuard Auth:** Do not commit passwords to this repo. Passing `--adguard-auth user:pass` writes `/etc/adguardhome/.ui_auth` (`chmod 600`) directly on the router so the Quick Settings toggle and Notification Center can read AdGuard Home status.
+The router address defaults to `192.168.1.1`. You can also enable individual options with `--packages`, `--bbr`, or `--doh`.
 
----
+Do not commit passwords. `--adguard-auth` writes the supplied credentials to `/etc/adguardhome/.ui_auth` on the router with restricted file permissions so the LuCI controls can read the AdGuard Home status.
 
-## 📦 Building the `.apk` Package (OpenWrt SDK)
-This repository keeps the upstream `Makefile` and `.github/workflows/build.yml` intact (`PKG_VERSION:=0.2.0`). Any push to `master` or tag `v*` builds `luci-theme-omarchy-0.2.0-r1.apk` via GitHub Actions.
+## Build the package
+
+Build the `.apk` with the OpenWrt 25.12 SDK. The GitHub Actions workflow builds `luci-theme-omarchy-0.2.0-r1.apk` on pushes to `master` and on `v*` tags.
+
+## Credits and licences
+
+- **Theme:** Based on [`meerzulee/luci-theme-omarchy`](https://github.com/meerzulee/luci-theme-omarchy). The theme and this repository's original files are covered by the Apache License 2.0; see [`LICENSE`](LICENSE).
+- **Guest Wi-Fi, Health Monitor, and Speed Test:** Adapted from Prateek Agrawal's [Jio-6J11 OpenWrt LuCI extras](https://github.com/devprateekagrawal/Jio-6J11-openwrt-luci-extras), licensed under MIT. Copyright and source notices are retained in the adapted files.
+- **Bundled components:** See [`LICENSE.omarchy`](LICENSE.omarchy), [`LICENSE.fastfetch`](LICENSE.fastfetch), and [`LICENSE.nerd-fonts`](LICENSE.nerd-fonts) for their respective notices.
