@@ -4,9 +4,7 @@ An Omarchy-inspired desktop for the OpenWrt LuCI web interface. This personal fo
 
 This is an unofficial project and is not affiliated with or endorsed by OpenWrt or Omarchy.
 
-<video controls width="100%" preload="metadata">
-  <source src="https://raw.githubusercontent.com/Kickskii/luci-theme-omarchy-personal/master/docs/screenshots/demo.mp4" type="video/mp4">
-</video>
+https://github.com/user-attachments/assets/97c32d50-f086-4359-b69a-257715c344f0
 
 ## Preview
 
