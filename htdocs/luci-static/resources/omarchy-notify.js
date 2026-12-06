@@ -357,7 +357,7 @@ return baseclass.extend({
 				alerts.push({
 					id: 'ag:down', level: 'crit', source: 'AdGuard',
 					title: 'AdGuard Home stopped',
-					detail: 'Upstream DNS resolver (:5353) is offline.',
+					detail: 'AdGuard Home DNS service is offline.',
 					time: 'Now', app: [ 'AdGuard Home', 'admin/services/adguardhome', 'adguard' ]
 				});
 			}

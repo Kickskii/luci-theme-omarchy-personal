@@ -2,9 +2,20 @@
 
 . /usr/share/libubox/jshn.sh
 
+PORT=$(awk '/^http:/{f=1;next} f && /^[^[:space:]]/{f=0} f && /address:/{sub(/.*:/,""); gsub(/[^0-9]/,""); if($0!="")print; exit}' /etc/adguardhome/adguardhome.yaml 2>/dev/null)
+case "$PORT" in ''|*[!0-9]*) PORT=3000 ;; esac
+
 AUTH=""
 [ -r /etc/adguardhome/.ui_auth ] && AUTH=$(cat /etc/adguardhome/.ui_auth 2>/dev/null)
-API="http://127.0.0.1:3000/control"
+API="http://127.0.0.1:${PORT}/control"
+
+ag_status() {
+	if command -v curl >/dev/null 2>&1; then
+		if [ -n "$AUTH" ]; then curl -s -m 1 -u "$AUTH" "$API/status"; else curl -s -m 1 "$API/status"; fi
+	else
+		if [ -n "$AUTH" ]; then uclient-fetch -q -T 1 --user="${AUTH%%:*}" --password="${AUTH#*:}" -O - "$API/status"; else uclient-fetch -q -T 1 -O - "$API/status"; fi
+	fi
+}
 
 case "$1" in
 	list)
@@ -34,7 +45,7 @@ case "$1" in
 				ag_prot=0
 				pidof AdGuardHome >/dev/null 2>&1 && ag_up=1
 				if [ "$ag_up" = "1" ]; then
-					if [ -n "$AUTH" ]; then raw=$(curl -s -m 1 -u "$AUTH" "$API/status" 2>/dev/null || echo "{}"); else raw=$(curl -s -m 1 "$API/status" 2>/dev/null || echo "{}"); fi
+					raw=$(ag_status 2>/dev/null || echo "{}")
 					p=$(printf '%s' "$raw" | jsonfilter -e '@.protection_enabled' 2>/dev/null)
 					[ "$p" = "true" ] && ag_prot=1
 				fi
