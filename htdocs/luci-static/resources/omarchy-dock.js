@@ -137,7 +137,16 @@ return baseclass.extend({
 		this.activeWin = null;
 		this.agPort = 3000;
 		callAgStatus().then(L.bind(function(st) {
-			if (st && st.port) this.agPort = st.port;
+			if (st && st.port) {
+				this.agPort = st.port;
+				if (this.activeWin && this.activeWin.path === 'admin/services/adguardhome') {
+					const a = this.winSub && this.winSub.querySelector('a.o-aw-cta');
+					if (a) {
+						a.href = 'http://' + location.hostname + ':' + st.port + '/';
+						a.textContent = 'Open AdGuard Web UI (:' + st.port + ') ↗';
+					}
+				}
+			}
 		}, this)).catch(function() {});
 
 		const look = getLook();
