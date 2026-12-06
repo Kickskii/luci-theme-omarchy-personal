@@ -15,7 +15,7 @@ LUCI_NAME:=luci-theme-omarchy
 # it behind the stylesheet links as "?v=", which is what makes a browser fetch
 # the new files.
 PKG_VERSION:=0.2.0
-PKG_RELEASE:=1
+PKG_RELEASE:=2
 
 LUCI_TITLE:=Omarchy Theme
 LUCI_DESCRIPTION:=LuCI drawn as an Omarchy desktop: a bar with workspaces, framed panels, \

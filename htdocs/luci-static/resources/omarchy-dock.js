@@ -1,8 +1,10 @@
 'use strict';
 'require baseclass';
+'require rpc';
 'require ui';
 
 const LOOK = 'omarchy.look';
+const callAgStatus = rpc.declare({ object: 'omarchy-adguard', method: 'status' });
 
 const ICONS = {
 	home: '<path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5.5v-6h-5v6H4a1 1 0 0 1-1-1z"/>',
@@ -58,9 +60,14 @@ const DOCK_SPEC = [
 		id: 'services', label: 'Services', icon: 'services',
 		items: [
 			{ label: 'AdGuard Home', path: 'admin/services/adguardhome' },
-			{ label: 'AdGuard UI (:3000) ↗', external: 'http://' + location.hostname + ':3000/' },
+			{ label: 'AdGuard UI ↗', agUi: true, requires: 'admin/services/adguardhome' },
+			{ label: 'Tailscale', path: 'admin/services/tailscale' },
+			{ label: 'Guest Wi-Fi', path: 'admin/services/guestwifi' },
+			{ label: 'Health', path: 'admin/services/health' },
+			{ label: 'Speed Test', path: 'admin/services/speedtest' },
 			{ label: 'HTTPS DNS Proxy', path: 'admin/services/https-dns-proxy' },
-			{ label: 'UPnP IGD & PCP', path: 'admin/services/upnp' }
+			{ label: 'UPnP IGD & PCP', path: 'admin/services/upnp' },
+			{ label: 'irqbalance', path: 'admin/services/irqbalance' }
 		]
 	},
 	{
@@ -128,6 +135,10 @@ return baseclass.extend({
 		this.raf = null;
 		this.openGroup = null;
 		this.activeWin = null;
+		this.agPort = 3000;
+		callAgStatus().then(L.bind(function(st) {
+			if (st && st.port) this.agPort = st.port;
+		}, this)).catch(function() {});
 
 		const look = getLook();
 		const shape = look.dockShape || 'square';
@@ -155,6 +166,7 @@ return baseclass.extend({
 			}
 
 			let items = spec.items ? spec.items.filter(function(it) {
+				if (it.agUi) return nodeExists(tree, it.requires);
 				return it.external || nodeExists(tree, it.path);
 			}) : null;
 
@@ -308,7 +320,9 @@ return baseclass.extend({
 				'click': L.bind(function(ev) {
 					ev.stopPropagation();
 					this.closeStack();
-					if (it.external)
+					if (it.agUi)
+						window.open('http://' + location.hostname + ':' + (this.agPort || 3000) + '/', '_blank', 'noopener');
+					else if (it.external)
 						window.open(it.external, '_blank', 'noopener');
 					else
 						this.openWindow({ label: _(it.label), path: it.path, dockId: spec.id, group: items, groupLabel: _(spec.label) });
@@ -400,7 +414,7 @@ return baseclass.extend({
 		this.winExt.href = L.url(opts.path) + (opts.path === 'admin/status/overview' ? '?full=1' : '');
 
 		if (opts.group && opts.group.length > 1) {
-			const tabs = opts.group.filter(function(it) { return !it.external; }).map(L.bind(function(it) {
+			const tabs = opts.group.filter(function(it) { return !it.external && !it.agUi; }).map(L.bind(function(it) {
 				return E('button', {
 					'type': 'button',
 					'class': (it.path === opts.path) ? 'is-on' : '',
@@ -418,7 +432,8 @@ return baseclass.extend({
 		}
 
 		if (opts.path === 'admin/services/adguardhome') {
-			const url = 'http://' + location.hostname + ':3000/';
+			const port = this.agPort || 3000;
+			const url = 'http://' + location.hostname + ':' + port + '/';
 			L.dom.content(this.winSub, [
 				E('span', { 'class': 'o-aw-subtxt' }, [ 'AdGuard Home DNS Filter & Query Log' ]),
 				E('a', {
@@ -426,7 +441,7 @@ return baseclass.extend({
 					'href': url,
 					'target': '_blank',
 					'rel': 'noopener'
-				}, [ 'Open AdGuard Web UI (:3000) ↗' ])
+				}, [ 'Open AdGuard Web UI (:' + port + ') ↗' ])
 			]);
 			this.winSub.hidden = false;
 		}

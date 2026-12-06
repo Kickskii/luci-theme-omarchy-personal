@@ -1,0 +1,7 @@
+*.sh text eol=lf
+root/etc/uci-defaults/* text eol=lf
+setup/apps/usr/bin/* text eol=lf
+setup/apps/usr/libexec/rpcd/* text eol=lf
+setup/packages.txt text eol=lf
+setup/sysctl-bbr.conf text eol=lf
+Makefile text eol=lf

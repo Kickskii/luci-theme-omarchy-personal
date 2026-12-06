@@ -944,7 +944,18 @@ return baseclass.extend({
 		else
 			root.removeAttribute('data-palette');
 
-		root.setAttribute('data-darkmode', getComputedStyle(root).getPropertyValue('--o-mode').trim() != 'light');
+		const darkmode = getComputedStyle(root).getPropertyValue('--o-mode').trim() != 'light';
+		root.setAttribute('data-darkmode', darkmode);
+
+		const frame = document.getElementById('o-aw-frame');
+		const froot = frame && frame.contentDocument && frame.contentDocument.documentElement;
+		if (froot) {
+			if (id)
+				froot.setAttribute('data-palette', id);
+			else
+				froot.removeAttribute('data-palette');
+			froot.setAttribute('data-darkmode', darkmode);
+		}
 
 		if (this.chip)
 			this.chip.textContent = id || 'default';

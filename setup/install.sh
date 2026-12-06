@@ -11,20 +11,39 @@ ROUTER_IP="192.168.1.1"
 WITH_PACKAGES=0
 WITH_BBR=0
 WITH_DOH=0
+WITH_GUEST=0
+WITH_HWNAT=0
+WITH_TAILSCALE=0
+WITH_NETLED=0
+WITH_AG_INIT=0
 ADGUARD_AUTH=""
+GUEST_SSID=""
 
 while [ $# -gt 0 ]; do
 	case "$1" in
 		--packages) WITH_PACKAGES=1 ;;
 		--bbr) WITH_BBR=1 ;;
 		--doh) WITH_DOH=1 ;;
+		--guest-wifi) WITH_GUEST=1 ;;
+		--hwnat) WITH_HWNAT=1 ;;
+		--tailscale) WITH_TAILSCALE=1 ;;
+		--net-led) WITH_NETLED=1 ;;
+		--adguard-init) WITH_AG_INIT=1 ;;
+		--router)
+			WITH_PACKAGES=1; WITH_GUEST=1; WITH_HWNAT=1
+			WITH_TAILSCALE=1; WITH_NETLED=1; WITH_AG_INIT=1
+			;;
 		--all) WITH_PACKAGES=1; WITH_BBR=1; WITH_DOH=1 ;;
 		--adguard-auth)
 			shift
 			ADGUARD_AUTH="${1:-}"
 			;;
+		--guest-ssid)
+			shift
+			GUEST_SSID="${1:-}"
+			;;
 		-h|--help)
-			echo "Usage: $0 [router_ip] [--packages] [--bbr] [--doh] [--all] [--adguard-auth user:pass]"
+			echo "Usage: $0 [router_ip] [--packages] [--bbr] [--doh] [--all] [--guest-wifi] [--hwnat] [--tailscale] [--net-led] [--adguard-init] [--router] [--adguard-auth user:pass] [--guest-ssid name]"
 			exit 0
 			;;
 		*)
@@ -50,6 +69,10 @@ fi
 if [ "$WITH_PACKAGES" = "1" ]; then
 	echo "[*] Installing OpenWrt add-on packages from setup/packages.txt..."
 	PKGS=$(grep -vE '^\s*(#|$)' "${SCRIPT_DIR}/packages.txt" | tr '\n' ' ')
+	if [ "$WITH_HWNAT" = "1" ]; then
+		echo "[*] Skipping sqm-scripts/luci-app-sqm/kmod-tcp-bbr (HWNAT enabled)."
+		PKGS=$(printf '%s' "$PKGS" | tr ' ' '\n' | grep -vxE 'sqm-scripts|luci-app-sqm|kmod-tcp-bbr' | tr '\n' ' ')
+	fi
 	ssh ${SSH_OPTS} "root@${ROUTER_IP}" "apk update && apk add ${PKGS}" || true
 fi
 
@@ -57,9 +80,9 @@ echo "[*] Staging theme, wallpapers, custom apps & rpcd services..."
 STAGE=$(mktemp -d)
 trap 'rm -rf "$STAGE"' EXIT
 
-mkdir -p "${STAGE}/www" "${STAGE}/usr/share/ucode" "${STAGE}/etc/uci-defaults"
+mkdir -p "${STAGE}/www" "${STAGE}/usr/share/ucode/luci" "${STAGE}/etc/uci-defaults"
 cp -a "${REPO_DIR}/htdocs/luci-static" "${STAGE}/www/"
-cp -a "${REPO_DIR}/ucode/template" "${STAGE}/usr/share/ucode/"
+cp -a "${REPO_DIR}/ucode/template" "${STAGE}/usr/share/ucode/luci/"
 cp -a "${REPO_DIR}/root/etc/uci-defaults/." "${STAGE}/etc/uci-defaults/"
 cp -a "${SCRIPT_DIR}/apps/." "${STAGE}/"
 
@@ -74,11 +97,28 @@ if [ -n "$ADGUARD_AUTH" ]; then
 	chmod 600 "${STAGE}/etc/adguardhome/.ui_auth"
 fi
 
+# Strip Windows CRLF from staged scripts so ash/sysctl on OpenWrt never chokes
+for f in "${STAGE}/etc/uci-defaults/"* "${STAGE}/usr/bin/"* "${STAGE}/usr/libexec/rpcd/"* "${STAGE}/etc/sysctl.d/"*; do
+	[ -f "$f" ] && sed -i 's/\r$//' "$f"
+done
+
 tar -C "${STAGE}" -czf - . | ssh ${SSH_OPTS} "root@${ROUTER_IP}" 'tar -C / -xzf -'
 
 if [ "$WITH_DOH" = "1" ]; then
 	echo "[*] Configuring AdGuard Home + https-dns-proxy DoH chain..."
-	ssh ${SSH_OPTS} "root@${ROUTER_IP}" 'sh -s' < "${SCRIPT_DIR}/adguard-doh.sh"
+	sed 's/\r$//' "${SCRIPT_DIR}/adguard-doh.sh" | ssh ${SSH_OPTS} "root@${ROUTER_IP}" 'sh -s'
+fi
+
+ROUTER_ARGS=""
+[ "$WITH_GUEST" = "1" ] && ROUTER_ARGS="${ROUTER_ARGS} --guest-wifi"
+[ "$WITH_HWNAT" = "1" ] && ROUTER_ARGS="${ROUTER_ARGS} --hwnat"
+[ "$WITH_TAILSCALE" = "1" ] && ROUTER_ARGS="${ROUTER_ARGS} --tailscale"
+[ "$WITH_NETLED" = "1" ] && ROUTER_ARGS="${ROUTER_ARGS} --net-led"
+[ "$WITH_AG_INIT" = "1" ] && ROUTER_ARGS="${ROUTER_ARGS} --adguard-init"
+if [ -n "$ROUTER_ARGS" ]; then
+	[ -n "$ADGUARD_AUTH" ] && ROUTER_ARGS="${ROUTER_ARGS} --adguard-auth '${ADGUARD_AUTH}'"
+	[ -n "$GUEST_SSID" ] && ROUTER_ARGS="${ROUTER_ARGS} --guest-ssid '${GUEST_SSID}'"
+	sed 's/\r$//' "${SCRIPT_DIR}/router-init.sh" | ssh ${SSH_OPTS} "root@${ROUTER_IP}" "sh -s -- ${ROUTER_ARGS}"
 fi
 
 echo "[*] Activating theme, permissions, crontabs & restarting services..."
@@ -94,8 +134,8 @@ sh /etc/uci-defaults/30_luci-theme-omarchy
 uci set luci.main.mediaurlbase='/luci-static/omarchy'
 uci commit luci
 
-# Recreate palette symlinks inside /www/luci-static/ for OpenWrt routers if needed
-for f in /www/luci-static/omarchy-*; do
+# Recreate palette symlinks for Windows-checked-out repos
+for f in /www/luci-static/omarchy-* /usr/share/ucode/luci/template/themes/omarchy-*; do
 	[ -f "$f" ] && [ ! -L "$f" ] && rm -f "$f" && ln -s omarchy "$f"
 done
 

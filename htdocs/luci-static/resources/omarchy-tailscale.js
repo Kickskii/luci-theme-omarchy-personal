@@ -69,10 +69,15 @@ return baseclass.extend({
 		return callStatus().then(L.bind(function(st) {
 			if (!st) return;
 			this.state = st;
+			if (this.btn)
+				this.btn.hidden = (st.installed === false);
 			this.updateDot();
 			if (this.open)
 				this.renderPop();
-		}, this)).catch(function() {});
+		}, this)).catch(L.bind(function() {
+			if (this.btn)
+				this.btn.hidden = true;
+		}, this));
 	},
 
 	updateDot() {

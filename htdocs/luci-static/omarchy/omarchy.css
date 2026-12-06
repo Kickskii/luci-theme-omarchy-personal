@@ -2912,6 +2912,8 @@ header {
 	display: none;
 }
 
+#o-home-split > .cbi-section > div:last-child,
+#o-home-stack > .cbi-section > div:last-child,
 #o-home-wide > .cbi-section > div:last-child {
 	overflow-x: auto;
 }

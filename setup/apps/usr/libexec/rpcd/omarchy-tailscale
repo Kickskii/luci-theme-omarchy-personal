@@ -1,0 +1,85 @@
+#!/bin/sh
+
+. /usr/share/libubox/jshn.sh
+
+case "$1" in
+	list)
+		echo '{"status":{},"toggle":{"enable":true},"exitnode":{"advertise":true}}'
+		;;
+	call)
+		read -r input
+		case "$2" in
+			status)
+				json_init
+				if [ ! -x /usr/sbin/tailscale ]; then
+					json_add_boolean "installed" 0
+					json_add_string "state" "NotInstalled"
+					json_add_boolean "running" 0
+					json_add_string "ip" ""
+					json_add_string "hostname" ""
+					json_add_boolean "exit_node" 0
+					json_add_string "auth_url" ""
+				elif pidof tailscaled >/dev/null 2>&1; then
+					tsj=$(tailscale status --json 2>/dev/null)
+					backend=$(printf '%s' "$tsj" | jsonfilter -e '@.BackendState' 2>/dev/null)
+					[ -z "$backend" ] && backend="Starting"
+					ip=$(printf '%s' "$tsj" | jsonfilter -e '@.Self.TailscaleIPs[0]' 2>/dev/null)
+					host=$(printf '%s' "$tsj" | jsonfilter -e '@.Self.HostName' 2>/dev/null)
+					auth=$(printf '%s' "$tsj" | jsonfilter -e '@.AuthURL' 2>/dev/null)
+					exit_node=0
+					if tailscale debug prefs 2>/dev/null | jsonfilter -e '@.AdvertiseRoutes[*]' 2>/dev/null | grep -qE '^0\.0\.0\.0/0$|^::/0$'; then
+						exit_node=1
+					fi
+					running=0
+					[ "$backend" = "Running" ] && running=1
+					json_add_boolean "installed" 1
+					json_add_string "state" "$backend"
+					json_add_boolean "running" "$running"
+					json_add_string "ip" "${ip:-}"
+					json_add_string "hostname" "${host:-}"
+					json_add_boolean "exit_node" "$exit_node"
+					json_add_string "auth_url" "${auth:-}"
+				else
+					json_add_boolean "installed" 1
+					json_add_string "state" "Stopped"
+					json_add_boolean "running" 0
+					json_add_string "ip" ""
+					json_add_string "hostname" ""
+					json_add_boolean "exit_node" 0
+					json_add_string "auth_url" ""
+				fi
+				json_dump
+				;;
+			toggle)
+				json_load "$input"
+				json_get_var enable enable
+				if [ "$enable" = "1" ] || [ "$enable" = "true" ]; then
+					mkdir -p /etc/tailscale
+					/etc/init.d/tailscale enable >/dev/null 2>&1 || true
+					/etc/init.d/tailscale start >/dev/null 2>&1 || true
+					i=0
+					while [ "$i" -lt 4 ] && [ ! -S /var/run/tailscale/tailscaled.sock ]; do
+						sleep 1
+						i=$((i + 1))
+					done
+					tailscale up --accept-dns=false </dev/null >/dev/null 2>&1 &
+					sleep 1
+				else
+					tailscale down </dev/null >/dev/null 2>&1 || true
+					/etc/init.d/tailscale stop >/dev/null 2>&1 || true
+				fi
+				echo '{"ok":true}'
+				;;
+			exitnode)
+				json_load "$input"
+				json_get_var adv advertise
+				if [ "$adv" = "1" ] || [ "$adv" = "true" ]; then
+					tailscale set --advertise-exit-node=true </dev/null >/dev/null 2>&1 || true
+				else
+					tailscale set --advertise-exit-node=false </dev/null >/dev/null 2>&1 || true
+				fi
+				echo '{"ok":true}'
+				;;
+		esac
+		;;
+esac

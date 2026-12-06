@@ -2,15 +2,42 @@
 
 . /usr/share/libubox/jshn.sh
 
-API="http://127.0.0.1:3000/control"
+PORT=$(awk '/^http:/{f=1;next} f && /^[^[:space:]]/{f=0} f && /address:/{sub(/.*:/,""); gsub(/[^0-9]/,""); if($0!="")print; exit}' /etc/adguardhome/adguardhome.yaml 2>/dev/null)
+case "$PORT" in ''|*[!0-9]*) PORT=3000 ;; esac
+
+API="http://127.0.0.1:${PORT}/control"
 AUTH=""
 [ -r /etc/adguardhome/.ui_auth ] && AUTH=$(cat /etc/adguardhome/.ui_auth 2>/dev/null)
 
-curl_ag() {
-	if [ -n "$AUTH" ]; then
-		curl -s -m 2 -u "$AUTH" "$@"
+ag_get() {
+	if command -v curl >/dev/null 2>&1; then
+		if [ -n "$AUTH" ]; then
+			curl -s -m 2 -u "$AUTH" "${API}$1"
+		else
+			curl -s -m 2 "${API}$1"
+		fi
 	else
-		curl -s -m 2 "$@"
+		if [ -n "$AUTH" ]; then
+			uclient-fetch -q -T 2 --user="${AUTH%%:*}" --password="${AUTH#*:}" -O - "${API}$1"
+		else
+			uclient-fetch -q -T 2 -O - "${API}$1"
+		fi
+	fi
+}
+
+ag_post() {
+	if command -v curl >/dev/null 2>&1; then
+		if [ -n "$AUTH" ]; then
+			curl -s -m 2 -u "$AUTH" -X POST "${API}$1" -H 'Content-Type: application/json' -d "$2"
+		else
+			curl -s -m 2 -X POST "${API}$1" -H 'Content-Type: application/json' -d "$2"
+		fi
+	else
+		if [ -n "$AUTH" ]; then
+			uclient-fetch -q -T 2 --user="${AUTH%%:*}" --password="${AUTH#*:}" --header='Content-Type: application/json' --post-data="$2" -O - "${API}$1"
+		else
+			uclient-fetch -q -T 2 --header='Content-Type: application/json' --post-data="$2" -O - "${API}$1"
+		fi
 	fi
 }
 
@@ -25,13 +52,14 @@ case "$1" in
 				prot=0
 				pidof AdGuardHome >/dev/null 2>&1 && running=1
 				if [ "$running" = "1" ]; then
-					raw=$(curl_ag "$API/status" 2>/dev/null || echo "{}")
+					raw=$(ag_get "/status" 2>/dev/null || echo "{}")
 					p=$(printf '%s' "$raw" | jsonfilter -e '@.protection_enabled' 2>/dev/null)
 					[ "$p" = "true" ] && prot=1
 				fi
 				json_init
 				json_add_boolean "running" "$running"
 				json_add_boolean "protection" "$prot"
+				json_add_int "port" "$PORT"
 				json_dump
 				;;
 			toggle)
@@ -42,14 +70,15 @@ case "$1" in
 				if [ "$enable" = "1" ] || [ "$enable" = "true" ]; then
 					val="true"
 				fi
-				curl_ag -X POST "$API/protection" 					-H 'Content-Type: application/json' 					-d "{\"enabled\":$val}" >/dev/null 2>&1 || true
-				raw=$(curl_ag "$API/status" 2>/dev/null || echo "{}")
+				ag_post "/protection" "{\"enabled\":$val}" >/dev/null 2>&1 || true
+				raw=$(ag_get "/status" 2>/dev/null || echo "{}")
 				prot=0
 				p=$(printf '%s' "$raw" | jsonfilter -e '@.protection_enabled' 2>/dev/null)
 				[ "$p" = "true" ] && prot=1
 				json_init
 				json_add_boolean "ok" 1
 				json_add_boolean "protection" "$prot"
+				json_add_int "port" "$PORT"
 				json_dump
 				;;
 		esac

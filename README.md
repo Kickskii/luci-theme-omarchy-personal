@@ -78,23 +78,27 @@ Connect your computer to the router's LAN, then run:
 ```bash
 chmod +x setup/install.sh
 
-# Install the theme, local wallpapers, and LuCI apps
+# Install the theme, local wallpapers, and LuCI apps (default)
 ./setup/install.sh 192.168.1.1
 
 # Also install optional packages, enable BBR, and configure AdGuard Home / DoH
 ./setup/install.sh 192.168.1.1 --all --adguard-auth admin:YOUR_ADGUARD_PASSWORD
+
+# Configure a router from scratch (theme + packages + Guest Wi-Fi + HWNAT + AdGuard + Tailscale + net-led)
+./setup/install.sh 192.168.1.1 --router --adguard-auth admin:YOUR_ADGUARD_PASSWORD
 ```
 
-The router address defaults to `192.168.1.1`. You can also enable individual options with `--packages`, `--bbr`, or `--doh`.
+The router address defaults to `192.168.1.1`. Individual modules can be enabled with `--packages`, `--bbr`, `--doh`, `--guest-wifi`, `--hwnat`, `--tailscale`, `--net-led`, and `--adguard-init`.
 
 Do not commit passwords. `--adguard-auth` writes the supplied credentials to `/etc/adguardhome/.ui_auth` on the router with restricted file permissions so the LuCI controls can read the AdGuard Home status.
 
 ## Build the package
 
-Build the `.apk` with the OpenWrt 25.12 SDK. The GitHub Actions workflow builds `luci-theme-omarchy-0.2.0-r1.apk` on pushes to `master` and on `v*` tags.
+Build the `.apk` with the OpenWrt 25.12 SDK. The GitHub Actions workflow builds `luci-theme-omarchy-0.2.0-r2.apk` on pushes to `master` and on `v*` tags.
 
 ## Credits and licences
 
 - **Theme:** Based on [`meerzulee/luci-theme-omarchy`](https://github.com/meerzulee/luci-theme-omarchy). The theme and this repository's original files are covered by the Apache License 2.0; see [`LICENSE`](LICENSE).
 - **Guest Wi-Fi, Health Monitor, and Speed Test:** Adapted from Prateek Agrawal's [Jio-6J11 OpenWrt LuCI extras](https://github.com/devprateekagrawal/Jio-6J11-openwrt-luci-extras), licensed under MIT. Copyright and source notices are retained in the adapted files.
+- **Router setup & optimization guide:** `router-init.sh` (HWNAT, `irqbalance`, `net-led`, `GOMEMLIMIT=50MiB` Tailscale, AdGuard watchdog, and `omarchy-tailscale` RPCD) adapted from [`joker-commits-896/jidu6401-openwrt-guide`](https://github.com/joker-commits-896/jidu6401-openwrt-guide).
 - **Bundled components:** See [`LICENSE.omarchy`](LICENSE.omarchy), [`LICENSE.fastfetch`](LICENSE.fastfetch), and [`LICENSE.nerd-fonts`](LICENSE.nerd-fonts) for their respective notices.

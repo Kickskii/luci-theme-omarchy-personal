@@ -1,0 +1,15 @@
+{
+	"omarchy-tailscale": {
+		"description": "Omarchy top-bar and Quick Panel Tailscale control",
+		"read": {
+			"ubus": {
+				"omarchy-tailscale": [ "status" ]
+			}
+		},
+		"write": {
+			"ubus": {
+				"omarchy-tailscale": [ "toggle", "exitnode" ]
+			}
+		}
+	}
+}
