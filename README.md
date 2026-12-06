@@ -56,13 +56,14 @@ https://github.com/user-attachments/assets/97c32d50-f086-4359-b69a-257715c344f0
 
 The [`setup/`](setup/) directory includes an SSH installer, LuCI apps, and optional network configuration:
 
-- **Guest Wi-Fi:** Guest passes with time, data, and speed limits, QR codes, and Wallet or Dashboard layouts.
+- **Guest Wi-Fi:** Guest passes with time, data, and speed limits, QR codes, and Wallet or Dashboard layouts. Use `--guest-wifi` to provision the isolated `guest` network, firewall, and WPA2 interfaces.
 - **Health Monitor:** Per-core CPU, memory, temperature, and storage charts, with service monitoring.
 - **Speed Test:** Router-side speed tests and history.
+- **Tailscale controls:** Top-bar popover, Quick Panel tile, and dock shortcut when `tailscale` / `luci-app-tailscale-community` is installed (backed by `omarchy-tailscale` RPCD).
 - **Optional packages:** [`setup/packages.txt`](setup/packages.txt) lists OpenWrt 25.12 packages such as AdGuard Home, HTTPS DNS Proxy, SQM, and usteer.
-- **Optional tuning:** BBR sysctl settings and AdGuard Home / HTTPS DNS Proxy configuration.
+- **Optional router setup ([`setup/router-init.sh`](setup/router-init.sh)):** Isolated Guest Wi-Fi, HWNAT + `irqbalance` + kernel tuning (`--hwnat`), AdGuard Home + `dnsmasq` failover watchdog + DoH (`--adguard-init` / `--doh`), Tailscale with `GOMEMLIMIT=50MiB` (`--tailscale`), WAN status LED (`--net-led`), and BBR sysctl (`--bbr`).
 
-Tailscale configuration and credentials are not included.
+Personal credentials, Wi-Fi keys, and Tailscale auth keys are not included.
 
 ## Requirements
 
@@ -88,9 +89,9 @@ chmod +x setup/install.sh
 ./setup/install.sh 192.168.1.1 --router --adguard-auth admin:YOUR_ADGUARD_PASSWORD
 ```
 
-The router address defaults to `192.168.1.1`. Individual modules can be enabled with `--packages`, `--bbr`, `--doh`, `--guest-wifi`, `--hwnat`, `--tailscale`, `--net-led`, and `--adguard-init`.
+The router address defaults to `192.168.1.1`. Individual modules can be enabled with `--packages`, `--bbr`, `--doh`, `--guest-wifi`, `--guest-ssid <name>`, `--hwnat`, `--tailscale`, `--net-led`, and `--adguard-init`. `--router` enables `--packages` (skipping SQM/BBR in favor of HWNAT), `--guest-wifi`, `--hwnat`, `--tailscale`, `--net-led`, and `--adguard-init`.
 
-Do not commit passwords. `--adguard-auth` writes the supplied credentials to `/etc/adguardhome/.ui_auth` on the router with restricted file permissions so the LuCI controls can read the AdGuard Home status.
+Do not commit passwords. `--adguard-auth` writes the supplied credentials to `/etc/adguardhome/.ui_auth` on the router (`chmod 600`) so LuCI controls can read AdGuard Home status, and initializes AdGuard Home (`:8080` UI / `:53` DNS) when paired with `--adguard-init`.
 
 ## Build the package
 
