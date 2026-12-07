@@ -48,6 +48,15 @@ return baseclass.extend({
 		return (this.look.blur != null) ? +this.look.blur : BLUR;
 	},
 
+	fireLock() {
+		try {
+			window.dispatchEvent(new CustomEvent('o-lock-change'));
+			if (typeof window.__oLockRefresh === 'function')
+				window.__oLockRefresh();
+		}
+		catch (e) {}
+	},
+
 	/* A picture behind the windows, or without one the backdrop of the theme. */
 	show(data, kind) {
 		if (data) {
@@ -60,6 +69,7 @@ return baseclass.extend({
 			root.style.removeProperty('--o-wall-blur');
 			root.removeAttribute('data-o-wall');
 		}
+		this.fireLock();
 	},
 
 	say(text) {
@@ -236,6 +246,7 @@ return baseclass.extend({
 
 		if (root.hasAttribute('data-o-wall'))
 			root.style.setProperty('--o-wall-blur', this.look.blur + 'px');
+		this.fireLock();
 	},
 
 	/* The choices for the theme in use: its own colours, a button for every
@@ -293,7 +304,9 @@ return baseclass.extend({
 		const dock = document.querySelector('#o-fd-wrap') || document.querySelector('#o-dock');
 		const sections = document.querySelectorAll('#view .cbi-section:not(.cbi-section .cbi-section)');
 
-		this.dockRow.hidden = !dock;
+		if (this.dockToggleRow)
+			this.dockToggleRow.hidden = !dock;
+		this.dockRow.hidden = !dock && !document.querySelector('.o-login');
 
 		if (dock)
 			this.dockBox.checked = !dock.hidden;
@@ -303,8 +316,9 @@ return baseclass.extend({
 			const label = section.querySelector(':scope > .cbi-title > h3 > .label');
 			const body = section.querySelector(':scope > .cbi-title + div');
 
-			/* LuCI keeps a widget hidden that has nothing to show on this router */
-			if (label && body && section.style.display != 'none')
+			/* LuCI keeps a widget hidden that has nothing to show on this router;
+			   Omarchy's overhauled overview also subsumes redundant stock sections. */
+			if (label && body && section.style.display != 'none' && !section.classList.contains('o-dash-subsumed'))
 				rows.push(E('label', { 'class': 'o-set-check' }, [
 					E('input', {
 						'type': 'checkbox',
@@ -363,7 +377,6 @@ return baseclass.extend({
 			});
 			this.blurRow = E('label', { 'class': 'o-set-range' }, [ _('Blur'), this.blur ]);
 			this.widgetRows = E('div');
-			this.widgets = E('div', {}, [ E('h4', {}, [ _('Home screen') ]), this.widgetRows ]);
 			this.dockBox = E('input', {
 				'type': 'checkbox',
 				'change': L.bind(function(ev) {
@@ -388,7 +401,9 @@ return baseclass.extend({
 				shapeBtns.forEach(function(b) {
 					b.classList.toggle('is-on', b.getAttribute('data-shape') === activeShape);
 				});
-				L.require('omarchy-dock').then(function(d) { d.setShape(activeShape, rad); }).catch(function() {});
+				if (document.querySelector('#o-fd-wrap'))
+					L.require('omarchy-dock').then(function(d) { d.setShape(activeShape, rad); }).catch(function() {});
+				this.fireLock();
 			}, this);
 			const shapeBtns = [ [ 'square', 'Square' ], [ 'rounded', 'Rounded' ], [ 'pill', 'Pill Dock' ] ].map(function(pair) {
 				const sh = pair[0], label = pair[1];
@@ -413,12 +428,136 @@ return baseclass.extend({
 					applyUiRadius(r, sh);
 				}
 			});
+			this.dockToggleRow = E('label', { 'class': 'o-set-check' }, [ this.dockBox, _('Show floating dock') ]);
 			this.dockRow = E('div', {}, [
 				E('h4', {}, [ _('UI & Dock') ]),
-				E('label', { 'class': 'o-set-check' }, [ this.dockBox, _('Show floating dock') ]),
+				this.dockToggleRow,
 				E('div', { 'class': 'o-set-row o-set-shapes' }, shapeBtns),
 				E('label', { 'class': 'o-set-range' }, [ _('Roundness'), radInput, radVal ])
 			]);
+
+			const curLockBg = this.look.lockBg || 'halftone';
+			const curLockCard = this.look.lockCard || 'ascii';
+			const curPitch = (this.look.lockPitch != null) ? +this.look.lockPitch : 9;
+			const curWallOp = (this.look.lockWallOpacity != null) ? +this.look.lockWallOpacity : 20;
+			const curLockBlur = (this.look.lockBlur != null) ? +this.look.lockBlur : 4;
+
+			const lockBgBtns = [
+				[ 'halftone', 'Dots' ],
+				[ 'aperture', 'Cutout' ],
+				[ 'mono', 'Mono' ],
+				[ 'plain', 'Plain' ]
+			].map(L.bind(function(pair) {
+				const k = pair[0];
+				return E('button', {
+					'type': 'button',
+					'class': 'o-set-shape' + (curLockBg === k ? ' is-on' : ''),
+					'data-lbg': k,
+					'click': L.bind(function() {
+						this.look.lockBg = k;
+						this.save();
+						root.setAttribute('data-o-lock-bg', k);
+						lockBgBtns.forEach(function(b) { b.classList.toggle('is-on', b.getAttribute('data-lbg') === k); });
+						lockSliders.hidden = (k === 'plain');
+						this.fireLock();
+					}, this)
+				}, [ pair[1] ]);
+			}, this));
+
+			const lockCardBtns = [
+				[ 'ascii', 'ASCII' ],
+				[ 'minimal', 'Minimal' ],
+				[ 'pill', 'Pill' ]
+			].map(L.bind(function(pair) {
+				const k = pair[0];
+				return E('button', {
+					'type': 'button',
+					'class': 'o-set-shape' + (curLockCard === k ? ' is-on' : ''),
+					'data-lcard': k,
+					'click': L.bind(function() {
+						this.look.lockCard = k;
+						this.save();
+						root.setAttribute('data-o-lock-card', k);
+						lockCardBtns.forEach(function(b) { b.classList.toggle('is-on', b.getAttribute('data-lcard') === k); });
+						this.fireLock();
+					}, this)
+				}, [ pair[1] ]);
+			}, this));
+
+			const pitchVal = E('span', { 'class': 'o-set-rval' }, [ curPitch + 'px' ]);
+			const pitchIn = E('input', {
+				'type': 'range', 'min': '7', 'max': '18', 'step': '1', 'value': curPitch,
+				'aria-label': _('Dot density'),
+				'input': L.bind(function() {
+					this.look.lockPitch = +pitchIn.value;
+					this.save();
+					pitchVal.textContent = pitchIn.value + 'px';
+					this.fireLock();
+				}, this)
+			});
+
+			const wallOpVal = E('span', { 'class': 'o-set-rval' }, [ curWallOp + '%' ]);
+			const wallOpIn = E('input', {
+				'type': 'range', 'min': '0', 'max': '80', 'step': '5', 'value': curWallOp,
+				'aria-label': _('Wall opacity'),
+				'input': L.bind(function() {
+					this.look.lockWallOpacity = +wallOpIn.value;
+					this.save();
+					root.style.setProperty('--o-lock-wall-op', String(+wallOpIn.value / 100));
+					wallOpVal.textContent = wallOpIn.value + '%';
+					this.fireLock();
+				}, this)
+			});
+
+			const lBlurVal = E('span', { 'class': 'o-set-rval' }, [ curLockBlur + 'px' ]);
+			const lBlurIn = E('input', {
+				'type': 'range', 'min': '0', 'max': '16', 'step': '2', 'value': curLockBlur,
+				'aria-label': _('Lock blur'),
+				'input': L.bind(function() {
+					this.look.lockBlur = +lBlurIn.value;
+					this.save();
+					root.style.setProperty('--o-lock-blur', lBlurIn.value + 'px');
+					lBlurVal.textContent = lBlurIn.value + 'px';
+					this.fireLock();
+				}, this)
+			});
+
+			const lockSliders = E('div', { 'hidden': (curLockBg === 'plain') ? '' : null }, [
+				E('label', { 'class': 'o-set-range' }, [ _('Pitch'), pitchIn, pitchVal ]),
+				E('label', { 'class': 'o-set-range' }, [ _('Bg wall'), wallOpIn, wallOpVal ]),
+				E('label', { 'class': 'o-set-range' }, [ _('Blur'), lBlurIn, lBlurVal ])
+			]);
+
+			this.lockRow = E('div', {}, [
+				E('h4', {}, [ _('Lock screen') ]),
+				E('div', { 'class': 'o-set-row o-set-shapes' }, lockBgBtns),
+				E('div', { 'class': 'o-set-row o-set-shapes', 'style': 'margin-top:6px' }, lockCardBtns),
+				lockSliders
+			]);
+
+			const chartSel = E('select', {
+				'class': 'cbi-input-select',
+				'style': 'margin-bottom:6px;width:100%',
+				'aria-label': _('Throughput style'),
+				'change': L.bind(function(ev) {
+					this.look.chartStyle = ev.target.value;
+					this.save();
+					if (this.menu && this.menu.home && this.menu.home.setChartStyle)
+						this.menu.home.setChartStyle(ev.target.value);
+				}, this)
+			}, [
+				E('option', { 'value': 'overlay' }, [ _('Overlaid') ]),
+				E('option', { 'value': 'log' }, [ _('Overlaid (Log scale)') ]),
+				E('option', { 'value': 'mirror' }, [ _('Mirrored') ]),
+				E('option', { 'value': 'mirror-split' }, [ _('Mirrored (Separate scale)') ]),
+				E('option', { 'value': 'lanes' }, [ _('Separate lanes') ])
+			]);
+			chartSel.value = this.look.chartStyle || 'overlay';
+			this.chartRow = E('div', { 'style': 'margin-bottom:6px' }, [
+				E('div', { 'style': 'font-size:11px;color:var(--o-dim);margin-bottom:3px' }, [ _('Throughput chart style') ]),
+				chartSel
+			]);
+			this.widgets = E('div', {}, [ E('h4', {}, [ _('Home screen') ]), this.chartRow, this.widgetRows ]);
 
 			/* pointing at a theme tries it on, choosing it keeps it */
 			this.rows = data.list.map(L.bind(function(p) {
@@ -474,6 +613,7 @@ return baseclass.extend({
 				this.blurRow,
 				this.status,
 				this.dockRow,
+				this.lockRow,
 				this.widgets
 			]);
 
@@ -500,7 +640,7 @@ return baseclass.extend({
 			document.body.appendChild(this.box);
 
 			document.addEventListener('mousedown', L.bind(function(ev) {
-				if (!this.box.hidden && !this.box.contains(ev.target) && !ev.target.closest('.o-gear, .o-theme-btn, .o-fd-btn'))
+				if (!this.box.hidden && !this.box.contains(ev.target) && !ev.target.closest('.o-gear, .o-theme-btn, .o-fd-btn, #o-lock-tune'))
 					this.close();
 			}, this));
 

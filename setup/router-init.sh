@@ -1,12 +1,13 @@
 #!/bin/sh
 # Modular OpenWrt 25.12+ router setup helper (run on the router via install.sh)
-# Usage: router-init.sh [--guest-wifi] [--hwnat] [--tailscale] [--net-led] [--adguard-init] [--adguard-auth user:pass] [--guest-ssid name]
+# Usage: router-init.sh [--guest-wifi] [--hwnat] [--tailscale] [--net-led] [--adguard-init] [--wwan-watchdog] [--adguard-auth user:pass] [--guest-ssid name]
 
 DO_GUEST=0
 DO_HWNAT=0
 DO_TAILSCALE=0
 DO_NETLED=0
 DO_AG_INIT=0
+DO_WWAN=0
 AG_AUTH=""
 GUEST_SSID=""
 
@@ -17,6 +18,7 @@ while [ $# -gt 0 ]; do
 		--tailscale) DO_TAILSCALE=1 ;;
 		--net-led) DO_NETLED=1 ;;
 		--adguard-init) DO_AG_INIT=1 ;;
+		--wwan-watchdog) DO_WWAN=1 ;;
 		--adguard-auth) shift; AG_AUTH="${1:-}" ;;
 		--guest-ssid) shift; GUEST_SSID="${1:-}" ;;
 	esac
@@ -55,8 +57,10 @@ if [ "$DO_GUEST" = "1" ]; then
 	uci set dhcp.guest.start='100'
 	uci set dhcp.guest.limit='100'
 	uci set dhcp.guest.leasetime='4h'
+	uci set dhcp.guest.dhcpv4='server'
 	uci set dhcp.guest.ra='disabled'
 	uci set dhcp.guest.dhcpv6='disabled'
+	uci set dhcp.guest.ndp='disabled'
 	uci add_list dhcp.guest.dhcp_option="6,$LAN_IP"
 	uci commit dhcp
 
@@ -79,6 +83,7 @@ if [ "$DO_GUEST" = "1" ]; then
 	uci set firewall.guest_dhcp.src='guest'
 	uci set firewall.guest_dhcp.proto='udp'
 	uci set firewall.guest_dhcp.dest_port='67'
+	uci set firewall.guest_dhcp.family='ipv4'
 	uci set firewall.guest_dhcp.target='ACCEPT'
 
 	uci -q del firewall.guest_dns
@@ -95,7 +100,7 @@ if [ "$DO_GUEST" = "1" ]; then
 		GUEST_SSID="${BASE_SSID} Guest"
 	fi
 
-	for r in radio0 radio1; do
+	for r in $(uci show wireless 2>/dev/null | sed -n 's/^wireless\.\([^.=]*\)=wifi-device$/\1/p'); do
 		uci -q get "wireless.$r" >/dev/null || continue
 		band=$(uci -q get "wireless.$r.band")
 		case "$band" in
@@ -135,6 +140,15 @@ esac
 EOF
 	chmod 644 /etc/hotplug.d/net/99-guest-fw4
 	append_sysupgrade "/etc/hotplug.d/net/99-guest-fw4"
+
+	mkdir -p /etc/nftables.d
+	cat << 'EOF' > /etc/nftables.d/50-guest-dns.nft
+chain dstnat_guest_dns {
+	type nat hook prerouting priority dstnat; policy accept;
+	iifname "br-guest" meta l4proto { tcp, udp } th dport 53 redirect to :53 comment "Force guest DNS to the router"
+}
+EOF
+	append_sysupgrade "/etc/nftables.d/50-guest-dns.nft"
 
 	/etc/init.d/network reload >/dev/null 2>&1 || true
 	/etc/init.d/dnsmasq restart >/dev/null 2>&1 || true
@@ -178,7 +192,6 @@ EOF
 		/etc/init.d/irqbalance restart >/dev/null 2>&1 || true
 	fi
 
-	/etc/init.d/firewall reload >/dev/null 2>&1 || true
 	/etc/init.d/network reload >/dev/null 2>&1 || true
 fi
 
@@ -304,6 +317,7 @@ if [ "$DO_AG_INIT" = "1" ]; then
 	uci set firewall.dns_int.proto='tcp udp'
 	uci set firewall.dns_int.src='lan'
 	uci set firewall.dns_int.src_dport='53'
+	uci set firewall.dns_int.dest_port='53'
 	uci set firewall.dns_int.target='DNAT'
 
 	uci -q del firewall.dot_fwd
@@ -405,4 +419,15 @@ EOF
 	fi
 	uci commit firewall
 	/etc/init.d/firewall reload >/dev/null 2>&1 || true
+fi
+
+# ------------------------------------------------------------------------------
+# 6. WWAN STA+AP Watchdog Cron Entry (if /usr/bin/wwan-watchdog.sh is present)
+# ------------------------------------------------------------------------------
+if [ "$DO_WWAN" = "1" ] && [ -x /usr/bin/wwan-watchdog.sh ]; then
+	mkdir -p /etc/crontabs
+	touch /etc/crontabs/root
+	grep -q '/usr/bin/wwan-watchdog.sh' /etc/crontabs/root || echo '* * * * * /usr/bin/wwan-watchdog.sh' >> /etc/crontabs/root
+	/etc/init.d/cron restart >/dev/null 2>&1 || true
+	append_sysupgrade "/usr/bin/wwan-watchdog.sh"
 fi

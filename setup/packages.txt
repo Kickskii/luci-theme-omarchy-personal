@@ -17,6 +17,8 @@ luci-app-upnp
 
 # TCP BBR + Traffic/Routing utilities
 kmod-tcp-bbr
+kmod-ifb
+kmod-sched-core
 ip-tiny
 tc-tiny
 

@@ -29,6 +29,7 @@
 		<link rel="stylesheet" media="only screen and (max-device-width: 854px)" href="{{ media }}/base-mobile.css">
 		<link rel="stylesheet" href="{{ media }}/palettes.css">
 		<link rel="stylesheet" href="{{ media }}/omarchy.css">
+		<link rel="stylesheet" href="{{ media }}/icons.css">
 		<link rel="icon" href="{{ media }}/logo.svg" sizes="any">
 		{% if (dispatched?.css): %}
 		<link rel="stylesheet" href="{{ resource }}/{{ dispatched.css }}">
@@ -51,6 +52,8 @@
 							return;
 						if (document.body && document.body.classList.contains('modal-overlay-active'))
 							return;
+						if (document.querySelector('#o-drawer:not([hidden]), #o-settings:not([hidden]), #o-launcher:not([hidden])'))
+							return;
 						if (window.parent && window.parent !== window)
 							window.parent.postMessage({ type: 'o-dock-close' }, location.origin);
 					});
@@ -68,6 +71,14 @@
 					var look = JSON.parse(localStorage.getItem('omarchy.look')) || {};
 					if (look.uiRadius != null)
 						root.style.setProperty('--o-radius', (+look.uiRadius || 0) + 'px');
+					var lockBg = look.lockBg || 'halftone';
+					var lockCard = look.lockCard || 'ascii';
+					var lockBlur = (look.lockBlur != null) ? +look.lockBlur : 4;
+					var lockWallOp = (look.lockWallOpacity != null) ? (+look.lockWallOpacity / 100) : 0.2;
+					root.setAttribute('data-o-lock-bg', lockBg);
+					root.setAttribute('data-o-lock-card', lockCard);
+					root.style.setProperty('--o-lock-blur', lockBlur + 'px');
+					root.style.setProperty('--o-lock-wall-op', String(lockWallOp));
 					var wall = (look.wall && look.wall != 'colors') ? JSON.parse(localStorage.getItem('omarchy.wall')) : null;
 
 					if (wall && wall.data && wall.data.length <= 2000000) {

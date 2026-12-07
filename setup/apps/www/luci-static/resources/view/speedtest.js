@@ -56,11 +56,11 @@ const CSS = `
  --red:var(--o-red,#ff453a);--green:var(--o-green,#30d158);--orange:var(--o-orange,#ff9f0a);--v4:var(--o-hot,#7d7aff);--v6:var(--o-cyan,#40c8e0);
  --shadow:none;
  background:var(--o-glass,var(--bg));color:var(--label);
- border:var(--o-border,2px) solid var(--o-win,var(--sep));border-radius:0;padding:16px 16px 36px;margin:0 auto 24px;max-width:960px;position:relative;
+ border:var(--o-border,2px) solid var(--o-win,var(--sep));border-radius:var(--o-radius,0);padding:16px 16px 36px;margin:0 auto 24px;max-width:960px;position:relative;
  font:14px/1.4 var(--font-mono,monospace);
  -webkit-font-smoothing:antialiased;text-align:left;container-type:inline-size
 }
-.sp *{box-sizing:border-box;border-radius:0 !important}
+.sp *{box-sizing:border-box;border-radius:var(--o-radius,0)}
 .sp .card,.sp .list{border:1px solid var(--sep)}
 .sp h2.lt::before{content:none !important}
 .sp .btnp{color:var(--onBtn) !important}
@@ -128,6 +128,7 @@ const CSS = `
 .sp .hrow+.hrow::before{content:"";position:absolute;top:0;left:14px;right:0;border-top:1px solid var(--sep)}
 .sp .hrow .when{flex:1;min-width:0;font-size:15px}
 .sp .hrow .when span{display:block;font-size:13px;color:var(--label2)}
+.sp .card,.sp .list,.sp .seg,.sp .seg button,.sp .btnp,.sp .btns,.sp .car{border-radius:var(--o-radius,0)}
 .sp .hrow .pair{display:flex;gap:14px;font-size:14px;font-variant-numeric:tabular-nums}
 .sp .hrow .pair span{display:grid;justify-items:end}
 .sp .hrow .pair small{font-size:11px;font-weight:700;color:var(--c)}

@@ -1,0 +1,60 @@
+/* Clean SVG overrides for stock /luci-static/resources/icons/*.svg (inspired by luci-theme-vantage) */
+img[src*="/resources/icons/alias.svg"] { content: url("icons/light/alias.svg?v=2"); }
+img[src*="/resources/icons/alias_disabled.svg"] { content: url("icons/light/alias_disabled.svg?v=2"); }
+img[src*="/resources/icons/bridge.svg"] { content: url("icons/light/bridge.svg?v=2"); }
+img[src*="/resources/icons/bridge_disabled.svg"] { content: url("icons/light/bridge_disabled.svg?v=2"); }
+img[src*="/resources/icons/ethernet.svg"] { content: url("icons/light/ethernet.svg?v=2"); }
+img[src*="/resources/icons/ethernet_disabled.svg"] { content: url("icons/light/ethernet_disabled.svg?v=2"); }
+img[src*="/resources/icons/loading.svg"] { content: url("icons/light/loading.svg?v=2"); }
+img[src*="/resources/icons/port_down.svg"] { content: url("icons/light/port_down.svg?v=2"); }
+img[src*="/resources/icons/port_pse_down.svg"] { content: url("icons/light/port_pse_down.svg?v=2"); }
+img[src*="/resources/icons/port_pse_up.svg"] { content: url("icons/light/port_pse_up.svg?v=2"); }
+img[src*="/resources/icons/port_up.svg"] { content: url("icons/light/port_up.svg?v=2"); }
+img[src*="/resources/icons/signal-000-000.svg"] { content: url("icons/light/signal-000-000.svg?v=2"); }
+img[src*="/resources/icons/signal-000-025.svg"] { content: url("icons/light/signal-000-025.svg?v=2"); }
+img[src*="/resources/icons/signal-025-050.svg"] { content: url("icons/light/signal-025-050.svg?v=2"); }
+img[src*="/resources/icons/signal-050-075.svg"] { content: url("icons/light/signal-050-075.svg?v=2"); }
+img[src*="/resources/icons/signal-075-100.svg"] { content: url("icons/light/signal-075-100.svg?v=2"); }
+img[src*="/resources/icons/signal-none.svg"] { content: url("icons/light/signal-none.svg?v=2"); }
+img[src*="/resources/icons/switch.svg"] { content: url("icons/light/switch.svg?v=2"); }
+img[src*="/resources/icons/switch_disabled.svg"] { content: url("icons/light/switch_disabled.svg?v=2"); }
+img[src*="/resources/icons/tunnel.svg"] { content: url("icons/light/tunnel.svg?v=2"); }
+img[src*="/resources/icons/tunnel_disabled.svg"] { content: url("icons/light/tunnel_disabled.svg?v=2"); }
+img[src*="/resources/icons/vlan.svg"] { content: url("icons/light/vlan.svg?v=2"); }
+img[src*="/resources/icons/vlan_disabled.svg"] { content: url("icons/light/vlan_disabled.svg?v=2"); }
+img[src*="/resources/icons/vrf.svg"] { content: url("icons/light/vrf.svg?v=2"); }
+img[src*="/resources/icons/vrf_disabled.svg"] { content: url("icons/light/vrf_disabled.svg?v=2"); }
+img[src*="/resources/icons/wifi.svg"] { content: url("icons/light/wifi.svg?v=2"); }
+img[src*="/resources/icons/wifi_disabled.svg"] { content: url("icons/light/wifi_disabled.svg?v=2"); }
+img[src*="/resources/icons/wireguard.svg"] { content: url("icons/light/wireguard.svg?v=2"); }
+img[src*="/resources/icons/wireguard_disabled.svg"] { content: url("icons/light/wireguard_disabled.svg?v=2"); }
+
+html[data-darkmode="true"] img[src*="/resources/icons/alias.svg"] { content: url("icons/dark/alias.svg?v=2"); }
+html[data-darkmode="true"] img[src*="/resources/icons/alias_disabled.svg"] { content: url("icons/dark/alias_disabled.svg?v=2"); }
+html[data-darkmode="true"] img[src*="/resources/icons/bridge.svg"] { content: url("icons/dark/bridge.svg?v=2"); }
+html[data-darkmode="true"] img[src*="/resources/icons/bridge_disabled.svg"] { content: url("icons/dark/bridge_disabled.svg?v=2"); }
+html[data-darkmode="true"] img[src*="/resources/icons/ethernet.svg"] { content: url("icons/dark/ethernet.svg?v=2"); }
+html[data-darkmode="true"] img[src*="/resources/icons/ethernet_disabled.svg"] { content: url("icons/dark/ethernet_disabled.svg?v=2"); }
+html[data-darkmode="true"] img[src*="/resources/icons/loading.svg"] { content: url("icons/dark/loading.svg?v=2"); }
+html[data-darkmode="true"] img[src*="/resources/icons/port_down.svg"] { content: url("icons/dark/port_down.svg?v=2"); }
+html[data-darkmode="true"] img[src*="/resources/icons/port_pse_down.svg"] { content: url("icons/dark/port_pse_down.svg?v=2"); }
+html[data-darkmode="true"] img[src*="/resources/icons/port_pse_up.svg"] { content: url("icons/dark/port_pse_up.svg?v=2"); }
+html[data-darkmode="true"] img[src*="/resources/icons/port_up.svg"] { content: url("icons/dark/port_up.svg?v=2"); }
+html[data-darkmode="true"] img[src*="/resources/icons/signal-000-000.svg"] { content: url("icons/dark/signal-000-000.svg?v=2"); }
+html[data-darkmode="true"] img[src*="/resources/icons/signal-000-025.svg"] { content: url("icons/dark/signal-000-025.svg?v=2"); }
+html[data-darkmode="true"] img[src*="/resources/icons/signal-025-050.svg"] { content: url("icons/dark/signal-025-050.svg?v=2"); }
+html[data-darkmode="true"] img[src*="/resources/icons/signal-050-075.svg"] { content: url("icons/dark/signal-050-075.svg?v=2"); }
+html[data-darkmode="true"] img[src*="/resources/icons/signal-075-100.svg"] { content: url("icons/dark/signal-075-100.svg?v=2"); }
+html[data-darkmode="true"] img[src*="/resources/icons/signal-none.svg"] { content: url("icons/dark/signal-none.svg?v=2"); }
+html[data-darkmode="true"] img[src*="/resources/icons/switch.svg"] { content: url("icons/dark/switch.svg?v=2"); }
+html[data-darkmode="true"] img[src*="/resources/icons/switch_disabled.svg"] { content: url("icons/dark/switch_disabled.svg?v=2"); }
+html[data-darkmode="true"] img[src*="/resources/icons/tunnel.svg"] { content: url("icons/dark/tunnel.svg?v=2"); }
+html[data-darkmode="true"] img[src*="/resources/icons/tunnel_disabled.svg"] { content: url("icons/dark/tunnel_disabled.svg?v=2"); }
+html[data-darkmode="true"] img[src*="/resources/icons/vlan.svg"] { content: url("icons/dark/vlan.svg?v=2"); }
+html[data-darkmode="true"] img[src*="/resources/icons/vlan_disabled.svg"] { content: url("icons/dark/vlan_disabled.svg?v=2"); }
+html[data-darkmode="true"] img[src*="/resources/icons/vrf.svg"] { content: url("icons/dark/vrf.svg?v=2"); }
+html[data-darkmode="true"] img[src*="/resources/icons/vrf_disabled.svg"] { content: url("icons/dark/vrf_disabled.svg?v=2"); }
+html[data-darkmode="true"] img[src*="/resources/icons/wifi.svg"] { content: url("icons/dark/wifi.svg?v=2"); }
+html[data-darkmode="true"] img[src*="/resources/icons/wifi_disabled.svg"] { content: url("icons/dark/wifi_disabled.svg?v=2"); }
+html[data-darkmode="true"] img[src*="/resources/icons/wireguard.svg"] { content: url("icons/dark/wireguard.svg?v=2"); }
+html[data-darkmode="true"] img[src*="/resources/icons/wireguard_disabled.svg"] { content: url("icons/dark/wireguard_disabled.svg?v=2"); }

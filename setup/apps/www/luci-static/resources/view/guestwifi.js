@@ -60,10 +60,10 @@ const CSS = `
  --fill:var(--o-fill,rgba(255,255,255,.06));--fill2:var(--o-fill-hot,rgba(255,255,255,.1));--dim:rgba(0,0,0,.68);
  --blue:var(--o-hot,#7aa2f7);--blueText:var(--o-hot,#7aa2f7);--onBlue:var(--o-on-hot,#1a1b26);--green:var(--o-green,#34c759);--greenText:var(--o-green,#34c759);--red:var(--o-red,#ff453a);--redText:var(--o-red,#ff6961);--orange:var(--o-orange,#ff9f0a);--orangeText:var(--o-orange,#ff9f0a);
  background:var(--o-glass,var(--bg));color:var(--label);
- border:var(--o-border,2px) solid var(--o-win,var(--sep));border-radius:0;padding:16px 20px 32px;margin:0 auto 24px;max-width:700px;
+ border:var(--o-border,2px) solid var(--o-win,var(--sep));border-radius:var(--o-radius,0);padding:16px 20px 32px;margin:0 auto 24px;max-width:700px;
  font:14px/1.45 var(--font-mono,monospace);-webkit-font-smoothing:antialiased;text-align:left
 }
-.gp *{box-sizing:border-box;border-radius:0 !important}
+.gp *{box-sizing:border-box;border-radius:var(--o-radius,0)}
 .gp button{font:inherit;color:inherit;margin:0}
 #view .gp h2.lt{font-size:26px;font-weight:700;letter-spacing:-.02em;margin:4px 4px 2px;padding:0;border:0;background:none;color:var(--label);line-height:1.2}
 #view .gp h2.lt::before{content:none !important}
@@ -201,6 +201,7 @@ const CSS = `
 .gp .pd-stats{grid-column:1/-1;height:14px}
 .gp .pd-t{height:34px}.gp .pd-t.a{background:color-mix(in srgb,var(--blue) 35%,var(--bg))!important;border:1px solid var(--blue)}
 @media (max-width:480px){.gp{padding:10px 10px 32px}.gp .p-sec{grid-template-columns:repeat(2,1fr)}.gp .stats b{font-size:18px}}
+.gp *:not(.sw):not(.gpspin):not(.dot){border-radius:var(--o-radius,0)}
 `;
 
 return view.extend({

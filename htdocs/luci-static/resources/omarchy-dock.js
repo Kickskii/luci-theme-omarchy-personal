@@ -11,6 +11,7 @@ const ICONS = {
 	wifi: '<path d="M2 8.5a16 16 0 0 1 20 0M5.5 12.5a11 11 0 0 1 13 0M9 16.5a6 6 0 0 1 6 0"/><circle cx="12" cy="20" r="1.3" fill="currentColor" stroke="none"/>',
 	health: '<path d="M3 12h4l2-5 4 10 2-5h6"/>',
 	speed: '<path d="M12 4a9 9 0 0 0-9 9c0 2.4.9 4.5 2.4 6h13.2A8.9 8.9 0 0 0 21 13a9 9 0 0 0-9-9z"/><path d="M12 13l4-4"/>',
+	devlog: '<rect x="3" y="4" width="18" height="12" rx="1"/><path d="M8 20h8M12 16v4M7 12l3-3 3 2 4-4"/>',
 	tailscale: '<circle cx="5" cy="5" r="1.8" fill="currentColor" opacity=".35" stroke="none"/><circle cx="12" cy="5" r="1.8" fill="currentColor" opacity=".35" stroke="none"/><circle cx="19" cy="5" r="1.8" fill="currentColor" opacity=".35" stroke="none"/><circle cx="5" cy="12" r="1.8" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.8" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.8" fill="currentColor" stroke="none"/><circle cx="5" cy="19" r="1.8" fill="currentColor" opacity=".35" stroke="none"/><circle cx="12" cy="19" r="1.8" fill="currentColor" stroke="none"/><circle cx="19" cy="19" r="1.8" fill="currentColor" opacity=".35" stroke="none"/>',
 	adguard: '<path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6l7-3z"/><path d="M9.5 12.2l1.8 1.8 3.5-3.8"/>',
 	network: '<rect x="3" y="4" width="18" height="16" rx="1"/><path d="M3 9h18M8 14h2M14 14h2"/>',
@@ -39,6 +40,7 @@ const DOCK_SPEC = [
 	{ id: 'guestwifi', label: 'Guest Wi-Fi', icon: 'wifi', path: 'admin/services/guestwifi' },
 	{ id: 'health', label: 'Health', icon: 'health', path: 'admin/services/health' },
 	{ id: 'speedtest', label: 'Speed Test', icon: 'speed', path: 'admin/services/speedtest' },
+	{ id: 'devlog', label: 'Device Usage', icon: 'devlog', path: 'admin/services/devlog' },
 	{ id: 'tailscale', label: 'Tailscale', icon: 'tailscale', path: 'admin/services/tailscale' },
 	{ id: 'adguard', label: 'AdGuard Home', icon: 'adguard', path: 'admin/services/adguardhome' },
 	{ sep: true },
@@ -65,6 +67,7 @@ const DOCK_SPEC = [
 			{ label: 'Guest Wi-Fi', path: 'admin/services/guestwifi' },
 			{ label: 'Health', path: 'admin/services/health' },
 			{ label: 'Speed Test', path: 'admin/services/speedtest' },
+			{ label: 'Device Usage', path: 'admin/services/devlog' },
 			{ label: 'HTTPS DNS Proxy', path: 'admin/services/https-dns-proxy' },
 			{ label: 'UPnP IGD & PCP', path: 'admin/services/upnp' },
 			{ label: 'irqbalance', path: 'admin/services/irqbalance' }
@@ -135,6 +138,7 @@ return baseclass.extend({
 		this.raf = null;
 		this.openGroup = null;
 		this.activeWin = null;
+		this.winHistory = [];
 		this.agPort = 3000;
 		callAgStatus().then(L.bind(function(st) {
 			if (st && st.port) {
@@ -386,6 +390,14 @@ return baseclass.extend({
 	},
 
 	buildModal() {
+		this.winBack = E('button', {
+			'type': 'button',
+			'class': 'o-aw-btn o-aw-back',
+			'title': _('Back'),
+			'aria-label': _('Back'),
+			'hidden': '',
+			'click': L.bind(this.goBack, this)
+		}, [ '←' ]);
 		this.winTitle = E('span', { 'class': 'o-aw-title' }, [ '' ]);
 		this.winTabs = E('div', { 'class': 'o-aw-tabs' });
 		this.winExt = E('a', { 'class': 'o-aw-btn', 'title': 'Open Full Page', 'aria-label': 'Open Full Page' }, [ '↗' ]);
@@ -401,7 +413,7 @@ return baseclass.extend({
 		this.winFrame = E('iframe', { 'id': 'o-aw-frame', 'title': 'App Window' });
 		this.winBox = E('div', { 'id': 'o-app-win', 'role': 'dialog', 'aria-modal': 'true' }, [
 			E('div', { 'id': 'o-aw-head' }, [
-				E('div', { 'class': 'o-aw-left' }, [ E('span', { 'class': 'o-aw-prompt' }, [ '>' ]), this.winTitle ]),
+				E('div', { 'class': 'o-aw-left' }, [ this.winBack, E('span', { 'class': 'o-aw-prompt' }, [ '>' ]), this.winTitle ]),
 				this.winTabs,
 				E('div', { 'class': 'o-aw-actions' }, [ this.winExt, this.winClose ])
 			]),
@@ -418,7 +430,14 @@ return baseclass.extend({
 	},
 
 	openWindow(opts) {
+		if (opts.pushHistory && this.activeWin && !this.backdrop.hidden && this.activeWin.path !== opts.path)
+			this.winHistory.push(this.activeWin);
+		else if (!opts.isBack)
+			this.winHistory = [];
+
 		this.activeWin = opts;
+		if (this.winBack)
+			this.winBack.hidden = (this.winHistory.length === 0);
 		this.winTitle.textContent = opts.label;
 		this.winExt.href = L.url(opts.path) + (opts.path === 'admin/status/overview' ? '?full=1' : '');
 
@@ -471,6 +490,13 @@ return baseclass.extend({
 		this.backdrop.hidden = false;
 	},
 
+	goBack() {
+		if (!this.winHistory.length)
+			return;
+		const prev = this.winHistory.pop();
+		this.openWindow(Object.assign({}, prev, { isBack: true }));
+	},
+
 	closeWindow() {
 		if (!this.backdrop || this.backdrop.hidden)
 			return;
@@ -478,6 +504,9 @@ return baseclass.extend({
 		this.backdrop.classList.add('is-closing');
 		this.cells.forEach(function(c) { c.el.classList.remove('is-open'); });
 		this.activeWin = null;
+		this.winHistory = [];
+		if (this.winBack)
+			this.winBack.hidden = true;
 
 		window.setTimeout(L.bind(function() {
 			this.backdrop.hidden = true;
@@ -492,8 +521,18 @@ return baseclass.extend({
 		}, this));
 
 		window.addEventListener('message', L.bind(function(ev) {
-			if (ev.origin === location.origin && ev.data && ev.data.type === 'o-dock-close')
+			if (ev.origin !== location.origin || !ev.data) return;
+			if (ev.data.type === 'o-dock-close')
 				this.closeWindow();
+			else if (ev.data.type === 'o-dock-open' && ev.data.path) {
+				const dockId = (ev.data.dockId !== undefined) ? ev.data.dockId : (this.activeWin ? this.activeWin.dockId : null);
+				this.openWindow({
+					label: ev.data.label || ev.data.path,
+					path: ev.data.path,
+					dockId: dockId,
+					pushHistory: ev.data.pushHistory !== false
+				});
+			}
 		}, this));
 
 		document.addEventListener('keydown', L.bind(function(ev) {

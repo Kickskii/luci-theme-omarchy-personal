@@ -11,7 +11,15 @@
 -%}
 
 <main class="o-login">
-	<form method="post" class="o-login-box">
+	<div id="o-lock-wall" aria-hidden="true"></div>
+	<canvas id="o-lock-canvas" aria-hidden="true"></canvas>
+	<div id="o-lock-vignette" aria-hidden="true"></div>
+	<button type="button" id="o-lock-tune" title="{{ entityencode(_('Customize lock screen'), true) }}" aria-label="{{ entityencode(_('Customize lock screen'), true) }}" aria-expanded="false" aria-controls="o-settings">
+		<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.9 0 1.6-.7 1.6-1.6 0-.4-.2-.8-.4-1.1-.3-.3-.4-.7-.4-1.1 0-.9.7-1.6 1.6-1.6H16c3.3 0 6-2.7 6-6 0-5.5-4.5-10-10-10z"/></svg>
+		<span>{{ _('Theme') }}</span>
+	</button>
+
+	<form method="post" class="o-login-box" data-has-plugin="{{ (auth_plugin || auth_fields || auth_html || length(auth_assets ?? []) > 0) ? '1' : '0' }}">
 		<pre class="o-lock-logo" aria-hidden="true"><span class="c1">            ..,,..</span>
 <span class="c1">      ,;odOMMMMMMMMObo:.</span>
 <span class="c1">  ,odOMMMMMO""''""OMMMMMObo.</span>
@@ -82,24 +90,442 @@
 </main>
 
 <script>
-	/* A slow router gives no sign that the form went through, and a second click
-	   would send it twice. Coming back to this page must leave the button usable. */
-	(function(form) {
+	(function() {
+		var root = document.documentElement;
+		var form = document.querySelector('.o-login-box');
 		var button = form.querySelector('button[type="submit"]'), label = button.textContent;
+		var wallEl = document.getElementById('o-lock-wall');
+		var canvas = document.getElementById('o-lock-canvas');
+		var vig = document.getElementById('o-lock-vignette');
+
+		var bgMode = 'halftone', pitch = 9, baseBlur = 4, baseWallOp = 0.2;
+		var DEF_WALLS = {
+			'catppuccin-latte': '1-color-fade.webp', 'catppuccin': '1-totoro.webp', 'ethereal': '1-cosmic.webp',
+			'everforest': '1-tree-tops.webp', 'flexoki-light': '1-orb.webp', 'gruvbox': '1-the-backwater.webp',
+			'hackerman': '1-synth-scape.webp', 'jade-horse': '01-mountain-horses.webp', 'kanagawa': '1-kanagawa.webp',
+			'last-horizon': '1-eyes-wide.webp', 'lumon': '01-united-in-severance.webp',
+			'lupine': '01-cherry-blossom-bokeh.webp', 'matte-black': '0-ship-at-sea.webp',
+			'miasma': '01-nature-of-fear.webp', 'nord': '0-black-moon.webp', 'retro-82': '1-in-the-groove.webp',
+			'ristretto': '0-launch.webp', 'rose-pine': '1-funky-shapes.webp', 'solitude': '1-on-pole.webp',
+			'starship': '1-starbase.webp', 'tokyo-night': '0-liftoff.webp', 'vantablack': '0-dot-hands.webp',
+			'white': '1-white.webp'
+		};
+
+		var sw = 320, sh = 180, pixels = null, lastWallSrc = undefined, sampleSeq = 0;
+		var OPACITIES = [0.25, 0.35, 0.4, 0.55, 0.65, 0.75, 0.85, 0.9, 0.95, 1.0];
+		var t0 = performance.now(), pulseStart = 0, pulsing = false, rafId = 0;
+		var flashErrUntil = document.querySelector('.o-login-box .alert-message.error') ? performance.now() + 900 : 0;
+		var reduced = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+		var ctx = canvas && canvas.getContext ? canvas.getContext('2d') : null;
+		var themeCols = { bg: '#0c0b0c', isLight: false, red: '#f7768e', green: '#9ece6a' };
+
+		function cacheRgbStrings(px) {
+			var out = new Array(sw * sh);
+			for (var i = 0, j = 0; i < out.length; i++, j += 4) {
+				var r = Math.min(255, Math.round(px[j] * 1.25 + 16));
+				var g = Math.min(255, Math.round(px[j + 1] * 1.25 + 16));
+				var b = Math.min(255, Math.round(px[j + 2] * 1.25 + 16));
+				out[i] = 'rgb(' + r + ',' + g + ',' + b + ')';
+			}
+			pixels = out;
+			if (reduced && bgMode !== 'plain') requestAnimationFrame(renderDots);
+		}
+		function buildFallbackPixels() {
+			var off = document.createElement('canvas');
+			off.width = sw; off.height = sh;
+			var octx = off.getContext('2d');
+			var cs = getComputedStyle(root);
+			var g = octx.createLinearGradient(0, 0, sw, sh);
+			g.addColorStop(0, cs.getPropertyValue('--o-bg-dark').trim() || '#141418');
+			g.addColorStop(0.5, cs.getPropertyValue('--o-hot').trim() || '#7aa2f7');
+			g.addColorStop(1, cs.getPropertyValue('--o-cyan').trim() || '#7dcfff');
+			octx.fillStyle = g;
+			octx.fillRect(0, 0, sw, sh);
+			cacheRgbStrings(octx.getImageData(0, 0, sw, sh).data);
+		}
+		function sampleWall(src) {
+			var seq = ++sampleSeq;
+			if (!src) {
+				buildFallbackPixels();
+				return;
+			}
+			var img = new Image();
+			img.onload = function() {
+				if (seq !== sampleSeq) return;
+				try {
+					var off = document.createElement('canvas');
+					off.width = sw; off.height = sh;
+					var octx = off.getContext('2d');
+					octx.drawImage(img, 0, 0, sw, sh);
+					cacheRgbStrings(octx.getImageData(0, 0, sw, sh).data);
+				} catch (e) { buildFallbackPixels(); }
+			};
+			img.onerror = function() {
+				if (seq !== sampleSeq) return;
+				if (wallEl) wallEl.style.backgroundImage = 'var(--o-wall, none)';
+				buildFallbackPixels();
+			};
+			img.src = src;
+		}
+
+		function readLockState() {
+			var look = {};
+			try { look = JSON.parse(localStorage.getItem('omarchy.look')) || {}; } catch (e) {}
+			bgMode = root.getAttribute('data-o-lock-bg') || look.lockBg || 'halftone';
+			pitch = Math.max(7, Math.min(18, +(look.lockPitch != null ? look.lockPitch : 9) || 9));
+			baseBlur = Math.max(0, Math.min(16, +(look.lockBlur != null ? look.lockBlur : 4) || 0));
+			baseWallOp = Math.max(0, Math.min(0.85, +(look.lockWallOpacity != null ? look.lockWallOpacity : 20) / 100));
+
+			var pal = root.getAttribute('data-palette') || root.getAttribute('data-served-palette') || 'tokyo-night';
+			var wallSrc = null;
+			var inlineWall = (root.style.getPropertyValue('--o-wall') || '').trim();
+			var wallMatch = inlineWall.match(/^url\(["']?(.*?)["']?\)$/);
+			if (look.wall !== 'colors' && wallMatch && wallMatch[1]) {
+				wallSrc = wallMatch[1];
+			} else {
+				try {
+					var storedWall = (look.wall !== 'colors') ? JSON.parse(localStorage.getItem('omarchy.wall')) : null;
+					if (storedWall && storedWall.data) wallSrc = storedWall.data;
+				} catch (e) {}
+				if (!wallSrc && look.wall !== 'colors' && DEF_WALLS[pal])
+					wallSrc = '/luci-static/omarchy/wallpapers/' + encodeURIComponent(pal) + '/' + encodeURIComponent(DEF_WALLS[pal]);
+			}
+
+			if (wallEl) {
+				wallEl.style.backgroundImage = wallSrc ? ('url("' + wallSrc.replace(/"/g, '%22') + '")') : 'none';
+				if (!pulsing)
+					wallEl.style.opacity = (bgMode === 'plain' || bgMode === 'aperture') ? '1' : String(baseWallOp);
+			}
+
+			var csRoot = getComputedStyle(root);
+			themeCols = {
+				bg: csRoot.getPropertyValue('--o-bg-dark').trim() || '#0c0b0c',
+				isLight: root.getAttribute('data-darkmode') === 'false',
+				red: csRoot.getPropertyValue('--o-red').trim() || '#f7768e',
+				green: csRoot.getPropertyValue('--o-green').trim() || '#9ece6a'
+			};
+
+			if (wallSrc !== lastWallSrc || !pixels) {
+				lastWallSrc = wallSrc;
+				sampleWall(wallSrc);
+			}
+			if (bgMode === 'plain') {
+				if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+				if (ctx && canvas) ctx.clearRect(0, 0, canvas.width, canvas.height);
+			} else if (!rafId) {
+				rafId = requestAnimationFrame(renderDots);
+			}
+		}
+
+		function hash2(x, y) {
+			var s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453123;
+			return s - Math.floor(s);
+		}
+
+		function renderDots() {
+			rafId = 0;
+			if (!ctx || !canvas || bgMode === 'plain') return;
+			var w = canvas.clientWidth, h = canvas.clientHeight;
+			if (!w || !h) {
+				if (!reduced) rafId = requestAnimationFrame(renderDots);
+				return;
+			}
+			if (canvas.width !== w || canvas.height !== h) {
+				canvas.width = w; canvas.height = h;
+			}
+			var bgCol = themeCols.bg;
+			var isLight = themeCols.isLight;
+			var redCol = themeCols.red;
+			var greenCol = themeCols.green;
+
+			var dotSz = Math.max(2, Math.round(pitch * 0.42));
+			var ox = Math.floor(((w % pitch) - dotSz) * 0.5);
+			var oy = Math.floor(((h % pitch) - dotSz) * 0.5);
+			var cols = Math.ceil(w / pitch) + 1;
+			var rows = Math.ceil(h / pitch) + 1;
+			var cx = cols * 0.5, cy = rows * 0.5;
+			var maxDist = Math.hypot(cx, cy) || 1;
+
+			var now = performance.now();
+			var sec = reduced ? 10 : (now - t0) / 1000;
+			var isErr = now < flashErrUntil;
+			var pSec = pulsing ? (now - pulseStart) / 1000 : 0;
+			var waveR = pulsing ? (pSec / 0.68) * maxDist * 1.15 : -1;
+
+			ctx.clearRect(0, 0, w, h);
+
+			if (pulsing && wallEl) {
+				var prog = Math.min(1, pSec / 0.60);
+				wallEl.style.opacity = String(baseWallOp + (1 - baseWallOp) * prog);
+				root.style.setProperty('--o-lock-blur', Math.max(0, baseBlur * (1 - prog)).toFixed(1) + 'px');
+			}
+
+			if (bgMode === 'aperture') {
+				var veilIdle = Math.max(0.15, 1 - baseWallOp);
+				ctx.fillStyle = bgCol;
+				ctx.globalAlpha = pulsing ? Math.max(0, veilIdle * (1 - pSec / 0.55)) : veilIdle;
+				ctx.fillRect(0, 0, w, h);
+				ctx.globalAlpha = 1;
+			}
+
+			for (var gy = 0; gy < rows; gy++) {
+				var py = gy * pitch + oy;
+				if (py < 0 || py > h) continue;
+				var sy = Math.min(sh - 1, Math.max(0, Math.floor((py / h) * sh)));
+
+				for (var gx = 0; gx < cols; gx++) {
+					var px = gx * pitch + ox;
+					if (px < 0 || px > w) continue;
+
+					var dist = Math.hypot(gx - cx, gy - cy);
+					var showOff = hash2(gx, gy);
+					var tOff = (dist / maxDist) * 0.9 + showOff * 0.14;
+					var waveIn = sec * 1.15;
+
+					var op = 0, pulseGlow = 0;
+					if (pulsing) {
+						var diff = dist - waveR;
+						var band = 4.5 + maxDist * 0.06;
+						pulseGlow = Math.exp(-(diff * diff) / (band * band));
+						op = (diff < 0) ? pulseGlow * 0.95 : Math.max(pulseGlow, 0.35);
+					} else if (waveIn >= tOff) {
+						var tick = Math.floor(sec / 3.8 + showOff + 5.0);
+						var rnd = hash2(gx * (tick % 19 + 1), gy * (tick % 17 + 1));
+						op = OPACITIES[Math.min(9, Math.floor(rnd * 10))];
+						if (waveIn < tOff + 0.14) op = Math.min(1, op * 1.35);
+					}
+					if (op <= 0.015) continue;
+
+					if (bgMode === 'aperture' && !isErr && (!pulsing || pulseGlow < 0.25)) {
+						ctx.globalCompositeOperation = 'destination-out';
+						ctx.globalAlpha = op;
+						ctx.fillStyle = '#000';
+						ctx.fillRect(px, py, dotSz, dotSz);
+						ctx.globalCompositeOperation = 'source-over';
+						continue;
+					}
+
+					if (pulsing && pulseGlow > 0.12) {
+						ctx.fillStyle = greenCol;
+						ctx.globalAlpha = Math.min(1, pulseGlow * 1.15);
+					} else if (isErr) {
+						ctx.fillStyle = redCol;
+						ctx.globalAlpha = Math.min(1, op * 1.1);
+					} else if (bgMode === 'mono' || !pixels) {
+						ctx.fillStyle = isLight ? '#141418' : '#ffffff';
+						ctx.globalAlpha = op * 0.65;
+					} else {
+						var sx = Math.min(sw - 1, Math.max(0, Math.floor((px / w) * sw)));
+						ctx.fillStyle = pixels[sy * sw + sx];
+						ctx.globalAlpha = op * 0.95;
+					}
+					ctx.fillRect(px, py, dotSz, dotSz);
+				}
+			}
+			ctx.globalAlpha = 1;
+			if (!reduced) rafId = requestAnimationFrame(renderDots);
+		}
+		readLockState();
+		window.__oLockRefresh = readLockState;
+		window.addEventListener('o-lock-change', readLockState);
+		new MutationObserver(function() {
+			readLockState();
+		}).observe(root, { attributes: true, attributeFilter: ['data-palette', 'data-darkmode', 'data-o-lock-bg', 'data-o-lock-card', 'data-o-wall', 'style'] });
+		['input', 'change', 'click'].forEach(function(evtName) {
+			document.addEventListener(evtName, function(ev) {
+				if (ev.target && ev.target.closest && ev.target.closest('#o-settings'))
+					setTimeout(readLockState, 0);
+			}, true);
+		});
+
+		var tuneBtn = document.getElementById('o-lock-tune');
+		var RES = {{ sprintf('%J', resource) }};
+		function ensureMiniLuci() {
+			if (window.L && window.E) return;
+			if (!String.prototype.format) {
+				String.prototype.format = function() {
+					var a = arguments, i = 0;
+					return this.replace(/%([sd])/g, function(_, t) { return a[i] != null ? a[i++] : ''; });
+				};
+			}
+			window.E = function(tag, attr, ch) {
+				var el = (tag instanceof Node) ? tag : document.createElement(tag);
+				if (attr && typeof attr === 'object') {
+					Object.keys(attr).forEach(function(k) {
+						var v = attr[k];
+						if (typeof v === 'function') el.addEventListener(k, v);
+						else if (v !== null && v !== undefined && v !== false)
+							el.setAttribute(k, v === true ? k : String(v));
+					});
+				}
+				if (ch != null) {
+					var list = Array.isArray(ch) ? ch : [ch];
+					list.forEach(function(c) {
+						if (c != null) el.appendChild((c instanceof Node) ? c : document.createTextNode(String(c)));
+					});
+				}
+				return el;
+			};
+			var baseclass = {
+				extend: function(proto) {
+					function Inst() { if (proto.__init__) proto.__init__.apply(this, arguments); }
+					Inst.prototype = Object.create(proto);
+					Inst.prototype.constructor = Inst;
+					return new Inst();
+				}
+			};
+			var modCache = {};
+			window.L = {
+				bind: function(fn, ctx) {
+					var rest = Array.prototype.slice.call(arguments, 2);
+					return function() {
+						return fn.apply(ctx, rest.concat(Array.prototype.slice.call(arguments)));
+					};
+				},
+				require: function(name) {
+					if (!modCache[name]) {
+						modCache[name] = fetch(RES + '/' + name + '.js').then(function(r) {
+							if (!r.ok) throw new Error(r.status);
+							return r.text();
+						}).then(function(src) {
+							var fn = new Function('L', 'E', '_', 'baseclass', src);
+							return fn(window.L, window.E, window._ || function(s) { return s; }, baseclass);
+						});
+					}
+					return modCache[name];
+				}
+			};
+		}
+		var lockSettings = null;
+		var lockMenu = {
+			trying: false,
+			paint: function(id, trying) {
+				var wallOn = false;
+				try { wallOn = (JSON.parse(localStorage.getItem('omarchy.look')) || {}).wall === 'omarchy'; } catch (e) {}
+				if (trying && wallOn && lockSettings) {
+					this.trying = true;
+					lockSettings.tryOn(id);
+				} else if (this.trying && lockSettings) {
+					this.trying = false;
+					lockSettings.untry();
+				}
+				if (id) root.setAttribute('data-palette', id);
+				else root.removeAttribute('data-palette');
+				var dark = getComputedStyle(root).getPropertyValue('--o-mode').trim() !== 'light';
+				root.setAttribute('data-darkmode', dark);
+				readLockState();
+			},
+			keep: function(id) {
+				var served = root.getAttribute('data-served-palette');
+				this.trying = false;
+				this.paint(id);
+				try {
+					if (id === served) localStorage.removeItem('omarchy.palette');
+					else localStorage.setItem('omarchy.palette', JSON.stringify({ id: id, served: served }));
+				} catch (e) {}
+				var wallOn = false;
+				try { wallOn = (JSON.parse(localStorage.getItem('omarchy.look')) || {}).wall === 'omarchy'; } catch (e) {}
+				if (wallOn && lockSettings) lockSettings.loadOmarchy(id);
+			}
+		};
+		var cacheBusted = false;
+		if (tuneBtn) {
+			tuneBtn.addEventListener('click', function() {
+				ensureMiniLuci();
+				var prime = cacheBusted ? Promise.resolve() : fetch(RES + '/omarchy-settings.js', { cache: 'reload' }).catch(function() {}).then(function() { cacheBusted = true; });
+				prime.then(function() {
+					return L.require('omarchy-settings');
+				}).then(function(s) {
+					lockSettings = s;
+					return s.toggle(lockMenu, 'settings');
+				}).then(function() {
+					tuneBtn.setAttribute('aria-expanded', String(!!(lockSettings && lockSettings.box && !lockSettings.box.hidden)));
+				}).catch(function() {});
+			});
+			new MutationObserver(function() {
+				if (lockSettings && lockSettings.box)
+					tuneBtn.setAttribute('aria-expanded', String(!lockSettings.box.hidden));
+			}).observe(document.body, { attributes: true, subtree: true, attributeFilter: ['hidden'] });
+		}
+
+		// Form auth handling: async XHR when standard credentials so emerald pulse fires ONLY on real login
+		var hasPlugin = form.getAttribute('data-has-plugin') === '1' || form.querySelectorAll('input').length > 2;
+		var submitting = false;
 
 		form.addEventListener('submit', function(ev) {
-			if (button.disabled)
+			if (button.disabled || submitting)
 				return ev.preventDefault();
 
+			if (hasPlugin || reduced) {
+				button.textContent = button.getAttribute('data-busy');
+				setTimeout(function() { button.disabled = true; }, 0);
+				return;
+			}
+
+			ev.preventDefault();
+			var uEl = document.getElementById('luci_username');
+			var pEl = document.getElementById('luci_password');
+			var pw = pEl ? pEl.value : '';
+			var oldErr = form.querySelector('.alert-message.error');
+			if (oldErr) oldErr.remove();
+			form.classList.remove('o-login-shake');
+
+			submitting = true;
 			button.textContent = button.getAttribute('data-busy');
-			setTimeout(function() { button.disabled = true }, 0);
+			button.disabled = true;
+
+			var xhr = new XMLHttpRequest();
+			xhr.open('POST', form.getAttribute('action') || location.href, true);
+			xhr.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');
+			var body = 'luci_username=' + encodeURIComponent(uEl ? uEl.value : '') +
+				'&luci_password=' + encodeURIComponent(pw);
+
+			xhr.onload = function() {
+				var ok = (xhr.status >= 200 && xhr.status < 300) &&
+					xhr.responseText.indexOf('name="luci_password"') < 0 &&
+					xhr.responseText.indexOf('alert-message error') < 0;
+				if (ok) {
+					pulsing = true;
+					pulseStart = performance.now();
+					form.classList.add('o-login-leaving');
+					if (vig) vig.classList.add('is-clear');
+					if (bgMode === 'plain') {
+						root.style.setProperty('--o-lock-blur', '0px');
+						root.style.setProperty('--o-wall-blur', '0px');
+						if (wallEl) wallEl.style.opacity = '1';
+					}
+					setTimeout(function() {
+						location.href = xhr.responseURL || '/cgi-bin/luci/';
+					}, bgMode === 'plain' ? 360 : 640);
+				} else {
+					submitting = false;
+					button.disabled = false;
+					button.textContent = label;
+					flashErrUntil = performance.now() + 900;
+					form.classList.add('o-login-shake');
+					var div = document.createElement('div');
+					div.className = 'alert-message error';
+					div.textContent = {{ sprintf('%J', _('Invalid username and/or password! Please try again.')) }};
+					var firstLabel = form.querySelector('label');
+					if (firstLabel) form.insertBefore(div, firstLabel);
+					if (pEl) { pEl.value = ''; pEl.focus(); }
+				}
+			};
+			xhr.onerror = function() {
+				submitting = false;
+				button.disabled = false;
+				button.textContent = label;
+				form.submit();
+			};
+			xhr.send(body);
 		});
 
 		addEventListener('pageshow', function() {
+			submitting = false;
 			button.disabled = false;
 			button.textContent = label;
 		});
-	})(document.querySelector('.o-login-box'));
+	})();
 </script>
 
 {% include('footer', { blank_page: true }) %}

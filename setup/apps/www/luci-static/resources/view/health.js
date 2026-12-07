@@ -25,9 +25,9 @@ const CHARTS = {
 };
 
 const ICON = {
-	ok: '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="currentColor"/><path d="M4.8 8.3l2.1 2.1 4.3-4.6" fill="none" stroke="var(--bg2)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-	bad: '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="currentColor"/><path d="M5.5 5.5l5 5M10.5 5.5l-5 5" stroke="var(--bg2)" stroke-width="1.8" stroke-linecap="round"/></svg>',
-	warn: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5l7 12.5H1z" fill="currentColor"/><path d="M8 6v3.6M8 11.6v.1" stroke="var(--bg2)" stroke-width="1.8" stroke-linecap="round"/></svg>',
+	ok: '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="currentColor"/><path d="M4.8 8.3l2.1 2.1 4.3-4.6" fill="none" stroke="var(--bg)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+	bad: '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="currentColor"/><path d="M5.5 5.5l5 5M10.5 5.5l-5 5" stroke="var(--bg)" stroke-width="1.8" stroke-linecap="round"/></svg>',
+	warn: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5l7 12.5H1z" fill="currentColor"/><path d="M8 6v3.6M8 11.6v.1" stroke="var(--bg)" stroke-width="1.8" stroke-linecap="round"/></svg>',
 	off: '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M5 8h6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
 	mem: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="18" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M7 10v4M11 10v4M15 10v4M6 17v3M10 17v3M14 17v3M18 17v3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
 	cpu: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><rect x="10" y="10" width="4" height="4" fill="currentColor"/><path d="M9 3v3M15 3v3M9 18v3M15 18v3M3 9h3M3 15h3M18 9h3M18 15h3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
@@ -47,11 +47,11 @@ const CSS = `
  --red:var(--o-red,#ff453a);--green:var(--o-green,#30d158);--orange:var(--o-orange,#ff9f0a);--gray:var(--o-dim,#98989d);--purple:var(--o-magenta,#bf5af2);
  --vgreen:var(--o-green,#30d158);--vred:var(--o-red,#ff453a);--vorange:var(--o-orange,#ff9f0a);--vblue:var(--o-hot,#0a84ff);--vpurple:var(--o-magenta,#bf5af2);--vteal:var(--o-cyan,#40c8e0);--vindigo:var(--o-blue,#5e5ce6);--vpink:var(--o-magenta,#ff375f);--vgray:var(--o-dim,#8e8e93);
  background:var(--o-glass,var(--bg));color:var(--label);
- border:var(--o-border,2px) solid var(--o-win,var(--sep));border-radius:0;padding:8px 0 36px;margin:0 auto 24px;max-width:960px;
+ border:var(--o-border,2px) solid var(--o-win,var(--sep));border-radius:var(--o-radius,0);padding:8px 0 36px;margin:0 auto 24px;max-width:960px;
  font:14px/1.4 var(--font-mono,monospace);
  -webkit-font-smoothing:antialiased;text-align:left;container-type:inline-size
 }
-.hl *{box-sizing:border-box;border-radius:0 !important}
+.hl *{box-sizing:border-box;border-radius:var(--o-radius,0)}
 .hl .grp{border:1px solid var(--sep)}
 .hl h2.lt::before{content:none !important}
 .hl .seg button.on{color:var(--onSeg)}
@@ -123,6 +123,7 @@ const CSS = `
 .hl .dt td{text-align:right;padding:9px 10px;border:0;border-top:1px solid var(--sep);white-space:nowrap;background:none;color:var(--label)}
 .hl .dt th:first-child,.hl .dt td:first-child{text-align:left;padding-left:16px}
 @container (max-width:520px){.hl .cores{grid-template-columns:repeat(2,1fr)}.hl h2.lt{font-size:30px}}
+.hl .grp,.hl .ic,.hl .seg,.hl .seg button,.hl .pill{border-radius:var(--o-radius,0)}
 `;
 
 function parse(csv) {
